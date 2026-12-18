@@ -1,0 +1,1138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Inside the Black Box — How AI Works | KITT3NBOT LABS</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&family=Orbitron:wght@600;700&display=swap" rel="stylesheet">
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    :root {
+      --bg: #07080d;
+      --panel: rgba(12, 15, 25, 0.86);
+      --border: rgba(140, 220, 255, 0.18);
+      --border-hi: rgba(0, 240, 255, 0.55);
+      --cyan: #00f0ff;
+      --pink: #ff2e88;
+      --violet: #a855f7;
+      --amber: #ffb84d;
+      --text: #eef6ff;
+      --muted: #8b9bb4;
+    }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: var(--bg); color: var(--text);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      -webkit-font-smoothing: antialiased; user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    #stage {
+      position: fixed; inset: 0; width: 100%; height: 100%; display: block; cursor: crosshair;
+      background:
+        radial-gradient(ellipse 70% 50% at 50% 45%, rgba(28, 36, 62, 0.34) 0%, transparent 72%),
+        radial-gradient(circle at 18% 82%, rgba(255, 46, 136, 0.09) 0%, transparent 45%),
+        radial-gradient(circle at 82% 20%, rgba(0, 240, 255, 0.09) 0%, transparent 45%),
+        #07080d;
+    }
+
+    /* Top HUD */
+    .hud-top {
+      position: fixed; top: 0; left: 0; right: 0; padding: 12px 16px;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+      z-index: 20; pointer-events: none;
+    }
+    .hud-top > * { pointer-events: auto; }
+    .brand-telemetry {
+      display: flex; align-items: center; gap: 14px;
+      background: var(--panel); border: 1px solid var(--border);
+      padding: 8px 14px; border-radius: 14px; box-shadow: 0 8px 28px rgba(0,0,0,0.55);
+    }
+    .brand {
+      font-family: 'Orbitron', sans-serif; font-size: 0.78rem; font-weight: 700; letter-spacing: 1.6px;
+      color: #fff; text-shadow: 0 0 12px rgba(0,240,255,0.6); display: flex; align-items: center; gap: 8px;
+    }
+    .brand .dot {
+      width: 8px; height: 8px; border-radius: 50%; background: var(--cyan);
+      box-shadow: 0 0 10px var(--cyan); animation: pulseDot 2s ease-in-out infinite;
+    }
+    @keyframes pulseDot { 0%,100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.4; transform: scale(0.8); } }
+    .metrics {
+      display: flex; align-items: center; gap: 14px;
+      font-family: 'JetBrains Mono', monospace; font-size: 0.78rem;
+      border-left: 1px solid rgba(255,255,255,0.12); padding-left: 14px;
+    }
+    .metric { display: flex; flex-direction: column; line-height: 1.15; }
+    .metric-label { font-size: 0.6rem; color: var(--muted); letter-spacing: 1px; text-transform: uppercase; }
+    .metric-val { font-weight: 700; color: #fff; }
+    .metric-val.cyan { color: var(--cyan); }
+    .metric-val.pink { color: var(--pink); }
+    .metric-val.amber { color: var(--amber); }
+
+    /* Mode Switch */
+    .mode-switch {
+      display: flex; gap: 4px; background: var(--panel); border: 1px solid var(--border);
+      padding: 4px; border-radius: 14px; box-shadow: 0 8px 28px rgba(0,0,0,0.55);
+    }
+    .mode-btn {
+      border: 0; background: transparent; color: var(--muted);
+      font-family: 'JetBrains Mono', monospace; font-size: 0.74rem; font-weight: 600; letter-spacing: 0.8px;
+      padding: 8px 14px; border-radius: 10px; cursor: pointer; transition: all 0.2s; text-transform: uppercase;
+    }
+    .mode-btn:hover { color: #fff; }
+    .mode-btn.active {
+      background: linear-gradient(135deg, rgba(0,240,255,0.22), rgba(168,85,247,0.26));
+      color: #fff; box-shadow: inset 0 0 0 1px rgba(0,240,255,0.55), 0 0 16px rgba(0,240,255,0.22);
+    }
+
+    /* Mini Output Map (Like the right corner of the Reel) */
+    .boundary-card {
+      position: fixed; right: 16px; top: 72px; width: 146px;
+      background: var(--panel); border: 1px solid var(--border);
+      border-radius: 14px; padding: 10px; z-index: 15; box-shadow: 0 10px 30px rgba(0,0,0,0.6);
+      transition: opacity 0.25s, transform 0.25s;
+    }
+    .boundary-card.hidden { opacity: 0; pointer-events: none; transform: translateY(-8px); }
+    .boundary-head {
+      display: flex; justify-content: space-between; align-items: center;
+      font-family: 'JetBrains Mono', monospace; font-size: 0.64rem; color: var(--muted);
+      letter-spacing: 0.8px; text-transform: uppercase; margin-bottom: 7px;
+    }
+    .boundary-head span:last-child { color: var(--cyan); font-weight: 700; }
+    #boundaryCanvas {
+      width: 124px; height: 124px; border-radius: 9px; display: block;
+      border: 1px solid rgba(255,255,255,0.12); background: #090b12; cursor: pointer;
+    }
+    .boundary-sub { font-size: 0.66rem; color: var(--muted); margin-top: 6px; text-align: center; }
+
+    /* Inspector / Teaching Card */
+    .inspector {
+      position: fixed; left: 16px; top: 74px; width: min(340px, calc(100vw - 32px));
+      background: rgba(10, 13, 24, 0.94); border: 1px solid var(--border-hi);
+      border-radius: 16px; padding: 14px 16px; z-index: 25;
+      box-shadow: 0 14px 40px rgba(0,0,0,0.78), 0 0 24px rgba(0,240,255,0.15);
+      transition: opacity 0.2s, transform 0.2s;
+    }
+    .inspector.hidden { opacity: 0; pointer-events: none; transform: translateY(-10px); }
+    .insp-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; margin-bottom: 8px; }
+    .insp-tag { font-family: 'JetBrains Mono', monospace; font-size: 0.66rem; text-transform: uppercase; letter-spacing: 1px; color: var(--cyan); margin-bottom: 2px; }
+    .insp-title { font-size: 1rem; font-weight: 700; color: #fff; }
+    .insp-close { background: rgba(255,255,255,0.08); border: 0; color: #fff; width: 26px; height: 26px; border-radius: 8px; cursor: pointer; font-size: 1rem; flex: none; }
+    .insp-close:hover { background: rgba(255,46,136,0.35); }
+    .insp-body { font-size: 0.84rem; line-height: 1.48; color: #c8d6eb; margin-bottom: 10px; }
+    .insp-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+    .stat-box { background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; padding: 7px 9px; font-family: 'JetBrains Mono', monospace; }
+    .stat-box .k { font-size: 0.6rem; color: var(--muted); text-transform: uppercase; display: block; }
+    .stat-box .v { font-size: 0.84rem; font-weight: 700; color: #fff; }
+    .insp-actions { display: flex; gap: 8px; }
+    .mini-btn {
+      flex: 1; border: 1px solid rgba(0,240,255,0.45); background: rgba(0,240,255,0.12);
+      color: #fff; font-family: 'JetBrains Mono', monospace; font-size: 0.72rem; font-weight: 600;
+      padding: 7px 10px; border-radius: 9px; cursor: pointer; transition: 0.18s;
+    }
+    .mini-btn:hover { background: rgba(0,240,255,0.25); }
+    .mini-btn.danger { border-color: rgba(255,46,136,0.55); background: rgba(255,46,136,0.16); }
+    .mini-btn.danger:hover { background: rgba(255,46,136,0.32); }
+
+    /* Bottom Dock */
+    .dock {
+      position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%);
+      width: min(760px, calc(100vw - 24px));
+      background: var(--panel); border: 1px solid var(--border);
+      border-radius: 18px; padding: 10px 14px; z-index: 20;
+      box-shadow: 0 12px 36px rgba(0,0,0,0.72); display: flex; flex-direction: column; gap: 9px;
+    }
+    .dock-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+    .btn-group { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+    .ctrl-btn {
+      border: 1px solid rgba(255,255,255,0.14); background: rgba(255,255,255,0.05); color: #d7e4f7;
+      font-family: 'JetBrains Mono', monospace; font-size: 0.72rem; font-weight: 600;
+      padding: 7px 12px; border-radius: 10px; cursor: pointer; transition: 0.18s;
+      display: inline-flex; align-items: center; gap: 5px;
+    }
+    .ctrl-btn:hover { background: rgba(255,255,255,0.12); color: #fff; border-color: rgba(255,255,255,0.3); }
+    .ctrl-btn.primary { background: linear-gradient(135deg, rgba(0,240,255,0.24), rgba(56,182,255,0.24)); border-color: rgba(0,240,255,0.6); color: #fff; }
+    .ctrl-btn.pink { background: linear-gradient(135deg, rgba(255,46,136,0.24), rgba(168,85,247,0.24)); border-color: rgba(255,46,136,0.55); color: #fff; }
+    .ctrl-btn.active { background: rgba(0,240,255,0.18); border-color: var(--cyan); color: var(--cyan); }
+
+    .lesson-strip {
+      display: flex; align-items: center; gap: 6px; overflow-x: auto;
+      padding-top: 6px; border-top: 1px solid rgba(255,255,255,0.08); scrollbar-width: none;
+    }
+    .lesson-strip::-webkit-scrollbar { display: none; }
+    .lesson-label { font-family: 'JetBrains Mono', monospace; font-size: 0.65rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.8px; flex: none; margin-right: 4px; }
+    .lesson-pill {
+      flex: none; border: 1px solid rgba(255,255,255,0.12); background: rgba(255,255,255,0.03);
+      color: #b7c8e0; font-size: 0.72rem; padding: 5px 10px; border-radius: 999px; cursor: pointer; transition: 0.18s;
+    }
+    .lesson-pill:hover, .lesson-pill.active { border-color: var(--cyan); background: rgba(0,240,255,0.15); color: #fff; }
+
+    .hint-pill {
+      position: fixed; bottom: 118px; left: 50%; transform: translateX(-50%);
+      font-family: 'JetBrains Mono', monospace; font-size: 0.7rem; color: rgba(200,230,255,0.72);
+      background: rgba(7,8,13,0.72); border: 1px solid rgba(255,255,255,0.1);
+      padding: 5px 12px; border-radius: 999px; pointer-events: none; z-index: 12; white-space: nowrap;
+    }
+    .hidden { display: none !important; }
+
+    @media (max-width: 680px) {
+      .hud-top { padding: 8px 10px; gap: 6px; }
+      .brand-telemetry { width: 100%; justify-content: space-between; padding: 6px 11px; }
+      .mode-switch { width: 100%; }
+      .mode-btn { flex: 1; text-align: center; padding: 7px 8px; font-size: 0.68rem; }
+      .boundary-card { top: auto; bottom: 132px; right: 10px; width: 104px; padding: 6px; }
+      #boundaryCanvas { width: 90px; height: 90px; }
+      .boundary-sub { display: none; }
+      .inspector { top: 96px; left: 10px; width: calc(100vw - 20px); }
+      .hint-pill { display: none; }
+      .dock { bottom: 8px; padding: 8px 10px; width: calc(100vw - 16px); gap: 7px; }
+      .ctrl-btn { padding: 6px 9px; font-size: 0.66rem; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="stage"></canvas>
+
+  <!-- TOP HUD -->
+  <header class="hud-top">
+    <div class="brand-telemetry">
+      <div class="brand"><span class="dot"></span>AI BLACK BOX</div>
+      <div class="metrics" id="neuralMetrics">
+        <div class="metric"><span class="metric-label">Epoch</span><span class="metric-val" id="mEpoch">0000</span></div>
+        <div class="metric"><span class="metric-label">Loss</span><span class="metric-val pink" id="mLoss">0.693</span></div>
+        <div class="metric"><span class="metric-label">Phase</span><span class="metric-val cyan" id="mPhase">TRAINING</span></div>
+      </div>
+      <div class="metrics hidden" id="dcMetrics">
+        <div class="metric"><span class="metric-label">Cluster</span><span class="metric-val cyan">8× H100</span></div>
+        <div class="metric"><span class="metric-label">Tokens/s</span><span class="metric-val amber" id="mTps">148</span></div>
+        <div class="metric"><span class="metric-label">Cooling</span><span class="metric-val pink" id="mTemp">62°C</span></div>
+      </div>
+    </div>
+    <div class="mode-switch" role="tablist">
+      <button class="mode-btn active" id="btnModeNeural" role="tab">Neural Layers</button>
+      <button class="mode-btn" id="btnModeDC" role="tab">Data Center</button>
+    </div>
+  </header>
+
+  <!-- LIVE DECISION BOUNDARY PREVIEW -->
+  <aside class="boundary-card" id="boundaryCard">
+    <div class="boundary-head"><span>AI Output Map</span><span id="accLabel">50%</span></div>
+    <canvas id="boundaryCanvas" width="124" height="124" title="Tap to test a point through the AI"></canvas>
+    <div class="boundary-sub">Tap map to test a point</div>
+  </aside>
+
+  <!-- INSPECTOR / TEACHING CARD -->
+  <section class="inspector hidden" id="inspector">
+    <div class="insp-top">
+      <div>
+        <div class="insp-tag" id="inspTag">HIDDEN LAYER</div>
+        <h3 class="insp-title" id="inspTitle">Neuron</h3>
+      </div>
+      <button class="insp-close" id="inspClose" aria-label="Close">×</button>
+    </div>
+    <p class="insp-body" id="inspBody"></p>
+    <div class="insp-stats" id="inspStats"></div>
+    <div class="insp-actions" id="inspActions"></div>
+  </section>
+
+  <div class="hint-pill" id="hintPill">Click any glowing neuron to inspect its math • Click the output map to send a custom signal</div>
+
+  <!-- BOTTOM DOCK -->
+  <footer class="dock">
+    <div class="dock-row" id="neuralControls">
+      <div class="btn-group">
+        <button class="ctrl-btn primary" id="btnPlay">⏸ Pause</button>
+        <button class="ctrl-btn" id="btnPulse">⚡ Forward Pass</button>
+        <button class="ctrl-btn pink" id="btnBackprop">↺ Backprop</button>
+        <button class="ctrl-btn" id="btnReset">Reset</button>
+      </div>
+      <div class="btn-group">
+        <button class="ctrl-btn active" data-dataset="circle">Ring</button>
+        <button class="ctrl-btn" data-dataset="xor">Clusters</button>
+        <button class="ctrl-btn" data-dataset="spiral">Spiral</button>
+      </div>
+    </div>
+
+    <div class="dock-row hidden" id="dcControls">
+      <div class="btn-group">
+        <button class="ctrl-btn primary" id="btnSendPrompt">⚡ Run Prompt</button>
+        <button class="ctrl-btn active" data-prompt="0">"Consciousness"</button>
+        <button class="ctrl-btn" data-prompt="1">"Is this a cat?"</button>
+        <button class="ctrl-btn" data-prompt="2">"Neon haiku"</button>
+      </div>
+      <div class="btn-group">
+        <button class="ctrl-btn" id="btnDcPause">⏸ Pause Flow</button>
+      </div>
+    </div>
+
+    <div class="lesson-strip" id="neuralLessons">
+      <span class="lesson-label">Teach:</span>
+      <button class="lesson-pill" data-lesson="0">1. Inputs</button>
+      <button class="lesson-pill" data-lesson="1">2. Weights</button>
+      <button class="lesson-pill" data-lesson="2">3. Hidden Layers</button>
+      <button class="lesson-pill" data-lesson="3">4. Backpropagation</button>
+      <button class="lesson-pill" data-lesson="4">5. Output</button>
+    </div>
+
+    <div class="lesson-strip hidden" id="dcLessons">
+      <span class="lesson-label">Hardware Tour:</span>
+      <button class="lesson-pill" data-dc-stage="0">1. Tokenizer</button>
+      <button class="lesson-pill" data-dc-stage="1">2. Fiber Network</button>
+      <button class="lesson-pill" data-dc-stage="2">3. GPU Cluster</button>
+      <button class="lesson-pill" data-dc-stage="3">4. Sampler</button>
+      <button class="lesson-pill" data-dc-stage="4">5. Output</button>
+    </div>
+  </footer>
+
+  <script>
+  (function() {
+    // =========================================================================
+    // 1. REAL LIVE NEURAL NETWORK (MLP with Backpropagation)
+    // =========================================================================
+    const ARCH = [4, 7, 7, 5, 2];
+    const LAYER_NAMES = ['Input Layer', 'Hidden Layer 1', 'Hidden Layer 2', 'Hidden Layer 3', 'Output Layer'];
+    const INPUT_NAMES = ['X Pos', 'Y Pos', 'X² Curve', 'Y² Curve'];
+    const OUTPUT_NAMES = ['Cyan Class', 'Pink Class'];
+
+    let weights = [], biases = [], acts = [], muted = [];
+    let epoch = 0, loss = 0.693, accuracy = 0.5;
+    let datasetType = 'circle', dataPoints = [];
+    let isTraining = true, selectedNeuron = null, hoverNeuron = null, testPoint = null;
+    let pulses = [];
+
+    const randn = () => (Math.random() + Math.random() + Math.random() - 1.5) * 1.15;
+
+    function buildDataset(type) {
+      datasetType = type;
+      dataPoints = [];
+      const N = 110;
+      for (let k = 0; k < N; k++) {
+        if (type === 'circle') {
+          const inner = k < N / 2;
+          const r = inner ? Math.random() * 0.44 : 0.62 + Math.random() * 0.34;
+          const a = Math.random() * Math.PI * 2;
+          dataPoints.push({ x: Math.cos(a) * r, y: Math.sin(a) * r, label: inner ? 1 : 0 });
+        } else if (type === 'xor') {
+          const x = Math.random() * 1.8 - 0.9, y = Math.random() * 1.8 - 0.9;
+          dataPoints.push({ x, y, label: x * y > 0 ? 1 : 0 });
+        } else {
+          const cls = k % 2;
+          const t = (k / N) * 1.85 * Math.PI + (cls ? Math.PI : 0);
+          const r = (k / N) * 0.85 + 0.08;
+          dataPoints.push({ x: Math.cos(t)*r + (Math.random()-0.5)*0.09, y: Math.sin(t)*r + (Math.random()-0.5)*0.09, label: cls });
+        }
+      }
+    }
+
+    function initNetwork() {
+      weights = []; biases = []; acts = []; muted = [];
+      epoch = 0; loss = 0.693; accuracy = 0.5; selectedNeuron = null; testPoint = null;
+      hideInspector();
+      for (let l = 0; l < ARCH.length; l++) {
+        acts.push(new Array(ARCH[l]).fill(0));
+        muted.push(new Array(ARCH[l]).fill(false));
+        if (l > 0) {
+          biases.push(new Array(ARCH[l]).fill(0).map(() => randn() * 0.15));
+          const scale = Math.sqrt(2 / (ARCH[l - 1] + ARCH[l]));
+          const W = [];
+          for (let j = 0; j < ARCH[l]; j++) {
+            const row = [];
+            for (let i = 0; i < ARCH[l - 1]; i++) row.push(randn() * scale);
+            W.push(row);
+          }
+          weights.push(W);
+        } else biases.push([]);
+      }
+      buildDataset(datasetType);
+      forward([0.35, -0.25]);
+      renderBoundary();
+    }
+
+    function forward(xy) {
+      const f = [xy[0], xy[1], xy[0]*xy[0]*1.5 - 0.5, xy[1]*xy[1]*1.5 - 0.5];
+      for (let i = 0; i < ARCH[0]; i++) acts[0][i] = muted[0][i] ? 0 : f[i];
+      for (let l = 1; l < ARCH.length; l++) {
+        const W = weights[l - 1], b = biases[l];
+        for (let j = 0; j < ARCH[l]; j++) {
+          if (muted[l][j]) { acts[l][j] = 0; continue; }
+          let sum = b[j];
+          for (let i = 0; i < ARCH[l - 1]; i++) sum += W[j][i] * acts[l - 1][i];
+          acts[l][j] = Math.tanh(sum);
+        }
+      }
+      return acts[ARCH.length - 1];
+    }
+
+    function trainStep(lr = 0.036) {
+      let totalLoss = 0, correct = 0, batch = 24;
+      for (let s = 0; s < batch; s++) {
+        const pt = dataPoints[Math.floor(Math.random() * dataPoints.length)];
+        const out = forward([pt.x, pt.y]);
+        const target = pt.label === 1 ? [1, -1] : [-1, 1];
+        const e0 = out[0] - target[0], e1 = out[1] - target[1];
+        totalLoss += 0.25 * (e0*e0 + e1*e1);
+        if ((out[0] > out[1] ? 1 : 0) === pt.label) correct++;
+
+        const deltas = ARCH.map(n => new Array(n).fill(0));
+        const L = ARCH.length - 1;
+        for (let j = 0; j < ARCH[L]; j++) {
+          if (muted[L][j]) continue;
+          const a = acts[L][j];
+          deltas[L][j] = (a - target[j]) * (1 - a*a);
+        }
+        for (let l = L - 1; l >= 1; l--) {
+          const Wn = weights[l];
+          for (let i = 0; i < ARCH[l]; i++) {
+            if (muted[l][i]) continue;
+            let sum = 0;
+            for (let j = 0; j < ARCH[l + 1]; j++) sum += Wn[j][i] * deltas[l + 1][j];
+            const a = acts[l][i];
+            deltas[l][i] = sum * (1 - a*a);
+          }
+        }
+        for (let l = 1; l < ARCH.length; l++) {
+          const W = weights[l - 1], b = biases[l];
+          for (let j = 0; j < ARCH[l]; j++) {
+            if (muted[l][j]) continue;
+            const d = Math.max(-1.5, Math.min(1.5, deltas[l][j]));
+            b[j] -= lr * d;
+            for (let i = 0; i < ARCH[l - 1]; i++) {
+              W[j][i] = (W[j][i] - lr * d * acts[l - 1][i]) * 0.9997;
+            }
+          }
+        }
+      }
+      epoch++;
+      loss = loss * 0.85 + (totalLoss / batch) * 0.15;
+      accuracy = accuracy * 0.85 + (correct / batch) * 0.15;
+    }
+
+    // =========================================================================
+    // 2. CANVAS & LAYOUT ENGINE (Neural + Data Center Modes)
+    // =========================================================================
+    const canvas = document.getElementById('stage');
+    const ctx = canvas.getContext('2d');
+    const bCanvas = document.getElementById('boundaryCanvas');
+    const bCtx = bCanvas.getContext('2d');
+    let W = 0, H = 0, dpr = 1, mode = 'neural';
+    let nodePositions = [];
+
+    // Data Center State
+    const PROMPTS = [
+      {
+        text: 'Explain consciousness',
+        tokens: ['Explain', ' con', 'scious', 'ness'],
+        ids: [41203, 390, 29418, 2134],
+        probs: [['Awareness', 0.64], ['Patterns', 0.21], ['Subjective', 0.10], ['Mystery', 0.05]],
+        output: 'Awareness emerging from billions of interconnected signals.'
+      },
+      {
+        text: 'Is this a cat?',
+        tokens: ['Is', ' this', ' a', ' cat', '?'],
+        ids: [3792, 420, 264, 8415, 30],
+        probs: [['Yes (98%)', 0.82], ['Kitten', 0.11], ['Lynx', 0.05], ['Fox', 0.02]],
+        output: 'Yes — pointy ears, whiskers & fur textures matched (98.4%).'
+      },
+      {
+        text: 'Write a neon haiku',
+        tokens: ['Write', ' a', ' neon', ' hai', 'ku'],
+        ids: [8144, 264, 34912, 57188, 7253],
+        probs: [['Electric', 0.58], ['Midnight', 0.24], ['Glowing', 0.13], ['Ocean', 0.05]],
+        output: 'Electric ocean / silicon dreams wake at night / light becomes a thought.'
+      }
+    ];
+    const DC_INFO = [
+      { tag: 'STAGE 1 • INPUT ENCODING', title: 'Tokenizer (Text → Numbers)', body: 'AI cannot read English words directly. First, a Tokenizer chops your prompt into sub-word chunks called tokens and converts each chunk into a unique ID number and a list of coordinates (an embedding vector).' },
+      { tag: 'STAGE 2 • OPTICAL FABRIC', title: 'InfiniBand Fiber Switch', body: 'A single chip cannot hold a giant AI model. Ultra-fast laser fiber cables (400+ Gbps) slice your prompt and route it simultaneously across hundreds of server racks inside the data center.' },
+      { tag: 'STAGE 3 • PARALLEL COMPUTE', title: 'GPU Tensor Core Cluster (H100s)', body: 'This is where the hidden layers actually live! Thousands of GPU Tensor Cores multiply your token numbers against billions of learned weights stored in ultra-fast HBM3 memory — all in parallel while liquid cooling carries away the heat.' },
+      { tag: 'STAGE 4 • SOFTMAX HEAD', title: 'Next-Token Probability Sampler', body: 'After passing through dozens of hidden transformer layers, the AI outputs a probability score for every word in its vocabulary. It picks the most fitting next token based on those odds.' },
+      { tag: 'STAGE 5 • RESPONSE STREAM', title: 'Decoded Output Stream', body: 'The winning token ID is translated back into human text and streamed to your screen. Then the AI loops the whole pipeline again to generate the next word, ~100+ times per second!' }
+    ];
+
+    let dcPromptIdx = 0, dcPaused = false, dcStageSelected = null, dcHoverStage = null;
+    let dcBoxes = [], dcPackets = [], dcStreamChars = 0, dcGpuLoad = new Array(24).fill(0.2);
+    let dcProgress = 0; // 0 -> 1 through the pipeline
+
+    function computeNeuralLayout() {
+      nodePositions = [];
+      const mob = W < 680;
+      const padL = mob ? 30 : Math.min(130, W * 0.10);
+      const padR = mob ? 30 : Math.min(200, W * 0.17);
+      const padT = mob ? 116 : 96;
+      const padB = mob ? 148 : 138;
+      const uW = Math.max(200, W - padL - padR);
+      const uH = Math.max(220, H - padT - padB);
+      for (let l = 0; l < ARCH.length; l++) {
+        const n = ARCH[l], x = padL + (uW * l) / (ARCH.length - 1), col = [];
+        const stepY = uH / Math.max(n, 1);
+        const startY = padT + (uH - stepY * (n - 1)) * 0.5;
+        for (let i = 0; i < n; i++) col.push({ x, y: startY + i * stepY, r: mob ? 8 : 10.5 });
+        nodePositions.push(col);
+      }
+    }
+
+    function computeDcLayout() {
+      dcBoxes = [];
+      const mob = W < 760;
+      if (!mob) {
+        const padX = Math.max(24, W * 0.045);
+        const topY = Math.max(110, H * 0.19);
+        const boxH = Math.min(310, Math.max(210, H - topY - 155));
+        const gap = Math.max(16, (W - padX * 2) * 0.025);
+        const totalW = W - padX * 2 - gap * 4;
+        const ratios = [0.18, 0.14, 0.30, 0.19, 0.19];
+        let cx = padX;
+        for (let i = 0; i < 5; i++) {
+          const bw = totalW * ratios[i];
+          dcBoxes.push({ idx: i, x: cx, y: topY, w: bw, h: boxH, cx: cx + bw/2, cy: topY + boxH/2 });
+          cx += bw + gap;
+        }
+      } else {
+        // Mobile vertical 3-row responsive grid
+        const padX = 14, gap = 10, topY = 106, botPad = 142;
+        const availH = Math.max(300, H - topY - botPad);
+        const r1H = availH * 0.25, r2H = availH * 0.42, r3H = availH * 0.27;
+        const halfW = (W - padX * 2 - gap) / 2;
+        const fullW = W - padX * 2;
+        dcBoxes = [
+          { idx: 0, x: padX, y: topY, w: halfW, h: r1H },
+          { idx: 1, x: padX + halfW + gap, y: topY, w: halfW, h: r1H },
+          { idx: 2, x: padX, y: topY + r1H + gap, w: fullW, h: r2H },
+          { idx: 3, x: padX, y: topY + r1H + r2H + gap * 2, w: halfW, h: r3H },
+          { idx: 4, x: padX + halfW + gap, y: topY + r1H + r2H + gap * 2, w: halfW, h: r3H }
+        ];
+        dcBoxes.forEach(b => { b.cx = b.x + b.w/2; b.cy = b.y + b.h/2; });
+      }
+    }
+
+    function resize() {
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      W = window.innerWidth; H = window.innerHeight;
+      canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      computeNeuralLayout();
+      computeDcLayout();
+    }
+
+    // =========================================================================
+    // 3. NEURAL RENDERING (Screenshot-accurate curved synapses + glowing nodes)
+    // =========================================================================
+    function spawnNeuralPulses(dir = 1) {
+      const count = dir === 1 ? 20 : 24;
+      for (let k = 0; k < count; k++) {
+        const l = dir === 1
+          ? Math.floor(Math.random() * (ARCH.length - 1))
+          : 1 + Math.floor(Math.random() * (ARCH.length - 1));
+        const fromL = l, toL = l + dir;
+        const fromI = Math.floor(Math.random() * ARCH[fromL]);
+        const toI = Math.floor(Math.random() * ARCH[toL]);
+        const w = dir === 1 ? weights[fromL][toI][fromI] : weights[toL][fromI][toI];
+        pulses.push({
+          fromL, fromI, toL, toI, t: -Math.random() * 0.45,
+          speed: 0.017 + Math.random() * 0.014, dir,
+          color: dir === -1 ? '#ffb84d' : (w >= 0 ? '#00f0ff' : '#ff2e88')
+        });
+      }
+    }
+
+    function renderBoundary() {
+      const size = bCanvas.width, res = 30, cell = size / res;
+      const saved = acts.map(r => r.slice());
+      for (let gy = 0; gy < res; gy++) {
+        for (let gx = 0; gx < res; gx++) {
+          const x = (gx / (res - 1)) * 2 - 1, y = (gy / (res - 1)) * 2 - 1;
+          const out = forward([x, y]), sc = (out[0] - out[1]) * 0.5;
+          bCtx.fillStyle = sc >= 0
+            ? `rgba(0, 215, 255, ${Math.min(0.85, 0.16 + sc * 0.72).toFixed(2)})`
+            : `rgba(255, 46, 136, ${Math.min(0.85, 0.16 - sc * 0.72).toFixed(2)})`;
+          bCtx.fillRect(gx * cell, gy * cell, cell + 0.6, cell + 0.6);
+        }
+      }
+      for (const pt of dataPoints) {
+        const px = (pt.x + 1) * 0.5 * size, py = (pt.y + 1) * 0.5 * size;
+        bCtx.beginPath(); bCtx.arc(px, py, 2.2, 0, Math.PI * 2);
+        bCtx.fillStyle = pt.label === 1 ? '#b8ffff' : '#ff94c2'; bCtx.fill();
+        bCtx.strokeStyle = 'rgba(7,8,13,0.85)'; bCtx.lineWidth = 0.8; bCtx.stroke();
+      }
+      if (testPoint) {
+        const px = (testPoint.x + 1) * 0.5 * size, py = (testPoint.y + 1) * 0.5 * size;
+        bCtx.beginPath(); bCtx.arc(px, py, 5, 0, Math.PI * 2);
+        bCtx.strokeStyle = '#ffffff'; bCtx.lineWidth = 2; bCtx.stroke();
+      }
+      acts = saved;
+      document.getElementById('accLabel').textContent = Math.round(accuracy * 100) + '%';
+    }
+
+    function drawNeuralView(time) {
+      // Column Headers
+      ctx.font = '600 10px "JetBrains Mono", monospace';
+      ctx.textAlign = 'center';
+      for (let l = 0; l < ARCH.length; l++) {
+        const col = nodePositions[l];
+        if (!col || !col.length) continue;
+        ctx.fillStyle = (selectedNeuron && selectedNeuron.l === l) ? '#00f0ff' : 'rgba(170,195,225,0.52)';
+        ctx.fillText(LAYER_NAMES[l].toUpperCase(), col[0].x, Math.max(76, col[0].y - 24));
+      }
+
+      // 1. Curved Organic Bezier Synapses
+      for (let l = 0; l < ARCH.length - 1; l++) {
+        const Wm = weights[l], colA = nodePositions[l], colB = nodePositions[l + 1];
+        for (let j = 0; j < ARCH[l + 1]; j++) {
+          for (let i = 0; i < ARCH[l]; i++) {
+            const w = Wm[j][i], absW = Math.min(2.4, Math.abs(w));
+            if (absW < 0.05 && !selectedNeuron) continue;
+            const p1 = colA[i], p2 = colB[j];
+            const conn = selectedNeuron && ((selectedNeuron.l === l && selectedNeuron.i === i) || (selectedNeuron.l === l + 1 && selectedNeuron.i === j));
+            const isMuted = muted[l][i] || muted[l + 1][j];
+
+            let alpha = Math.min(0.68, 0.06 + absW * 0.28);
+            let width = 0.55 + absW * 0.95;
+            if (selectedNeuron) {
+              if (conn) { alpha = Math.min(0.95, 0.36 + absW * 0.45); width = 1.2 + absW * 1.3; }
+              else alpha *= 0.14;
+            }
+            if (isMuted) alpha *= 0.15;
+
+            const dx = p2.x - p1.x;
+            const wave = Math.sin((i * 1.7 + j * 1.1) + time * 0.0005) * 14;
+            ctx.beginPath();
+            ctx.moveTo(p1.x, p1.y);
+            ctx.bezierCurveTo(p1.x + dx * 0.46, p1.y + wave, p2.x - dx * 0.46, p2.y - wave, p2.x, p2.y);
+            ctx.strokeStyle = w >= 0
+              ? (conn ? `rgba(0,240,255,${alpha.toFixed(3)})` : `rgba(115,178,255,${alpha.toFixed(3)})`)
+              : (conn ? `rgba(255,46,136,${alpha.toFixed(3)})` : `rgba(220,95,175,${alpha.toFixed(3)})`);
+            ctx.lineWidth = width;
+            ctx.stroke();
+          }
+        }
+      }
+
+      // 2. Flowing Light Pulses
+      for (let k = pulses.length - 1; k >= 0; k--) {
+        const p = pulses[k]; p.t += p.speed;
+        if (p.t >= 1) { pulses.splice(k, 1); continue; }
+        if (p.t < 0) continue;
+        const p1 = nodePositions[p.fromL][p.fromI], p2 = nodePositions[p.toL][p.toI];
+        const iIdx = p.dir === 1 ? p.fromI : p.toI, jIdx = p.dir === 1 ? p.toI : p.fromI;
+        const dx = p2.x - p1.x, wave = Math.sin((iIdx * 1.7 + jIdx * 1.1) + time * 0.0005) * 14;
+        const c1x = p1.x + dx * 0.46, c1y = p1.y + (p.dir === 1 ? wave : -wave);
+        const c2x = p2.x - dx * 0.46, c2y = p2.y + (p.dir === 1 ? -wave : wave);
+        const t = p.t, u = 1 - t;
+        const bx = u*u*u*p1.x + 3*u*u*t*c1x + 3*u*t*t*c2x + t*t*t*p2.x;
+        const by = u*u*u*p1.y + 3*u*u*t*c1y + 3*u*t*t*c2y + t*t*t*p2.y;
+
+        ctx.beginPath();
+        ctx.arc(bx, by, p.dir === -1 ? 3.2 : 2.7, 0, Math.PI * 2);
+        ctx.fillStyle = p.color;
+        ctx.shadowColor = p.color; ctx.shadowBlur = 12;
+        ctx.fill();
+        ctx.shadowBlur = 0;
+      }
+
+      // 3. Glowing Neurons (Crisp white rim + bright cyan/pink core like the Reel)
+      for (let l = 0; l < ARCH.length; l++) {
+        for (let i = 0; i < ARCH[l]; i++) {
+          const pos = nodePositions[l][i], val = acts[l][i], isM = muted[l][i];
+          const isSel = selectedNeuron && selectedNeuron.l === l && selectedNeuron.i === i;
+          const isHov = hoverNeuron && hoverNeuron.l === l && hoverNeuron.i === i;
+          const color = isM ? '#334155' : (val >= 0 ? '#00f0ff' : '#ff2e88');
+
+          if (!isM) {
+            const rad = pos.r * (2.3 + Math.abs(val) * 0.9);
+            const g = ctx.createRadialGradient(pos.x, pos.y, pos.r * 0.25, pos.x, pos.y, rad);
+            g.addColorStop(0, val >= 0 ? 'rgba(0,240,255,0.42)' : 'rgba(255,46,136,0.42)');
+            g.addColorStop(1, 'rgba(0,0,0,0)');
+            ctx.fillStyle = g;
+            ctx.beginPath(); ctx.arc(pos.x, pos.y, rad, 0, Math.PI * 2); ctx.fill();
+          }
+
+          const r = pos.r + (isSel ? 2.5 : isHov ? 1.5 : 0);
+          ctx.beginPath(); ctx.arc(pos.x, pos.y, r, 0, Math.PI * 2);
+          ctx.fillStyle = '#0a0d16'; ctx.fill();
+
+          // Glowing core sized by activation
+          const coreR = isM ? 2.5 : Math.max(3.5, r * (0.45 + Math.abs(val) * 0.35));
+          ctx.beginPath(); ctx.arc(pos.x, pos.y, coreR, 0, Math.PI * 2);
+          ctx.fillStyle = color; ctx.fill();
+
+          // Crisp ring
+          ctx.beginPath(); ctx.arc(pos.x, pos.y, r, 0, Math.PI * 2);
+          ctx.lineWidth = isSel ? 2.4 : 1.5;
+          ctx.strokeStyle = isSel ? '#ffffff' : (isM ? '#475569' : 'rgba(235,248,255,0.82)');
+          ctx.stroke();
+
+          // Labels for Input & Output columns
+          if (l === 0 && W >= 520) {
+            ctx.font = '600 10px "JetBrains Mono", monospace';
+            ctx.textAlign = 'right'; ctx.fillStyle = 'rgba(200,225,250,0.75)';
+            ctx.fillText(INPUT_NAMES[i], pos.x - r - 8, pos.y + 3);
+          } else if (l === ARCH.length - 1 && W >= 520) {
+            ctx.font = '600 10px "JetBrains Mono", monospace';
+            ctx.textAlign = 'left'; ctx.fillStyle = i === 0 ? '#00f0ff' : '#ff5ea8';
+            ctx.fillText(`${OUTPUT_NAMES[i]} ${(Math.max(0, (val+1)*50)).toFixed(0)}%`, pos.x + r + 8, pos.y + 3);
+          }
+        }
+      }
+    }
+
+    // =========================================================================
+    // 4. DATA CENTER MODE (Physical Processing Pipeline)
+    // =========================================================================
+    function triggerPromptFlow() {
+      dcProgress = 0;
+      dcStreamChars = 0;
+      dcPackets = [];
+      for (let i = 0; i < 24; i++) {
+        dcPackets.push({
+          seg: Math.floor(i / 6), // 0->1, 1->2, 2->3, 3->4
+          t: -(i % 6) * 0.16 - Math.floor(i / 6) * 0.55,
+          speed: 0.015 + Math.random() * 0.008,
+          lane: (Math.random() - 0.5) * 34,
+          color: i % 3 === 0 ? '#ff2e88' : (i % 3 === 1 ? '#00f0ff' : '#ffb84d')
+        });
+      }
+    }
+
+    function roundRect(x, y, w, h, r) {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r);
+      ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r);
+      ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+    }
+
+    function drawDataCenterView(time) {
+      const pr = PROMPTS[dcPromptIdx];
+      if (!dcPaused) {
+        dcProgress = Math.min(1, dcProgress + 0.0045);
+        if (dcProgress > 0.65) dcStreamChars = Math.min(pr.output.length, dcStreamChars + 0.55);
+        for (let i = 0; i < dcGpuLoad.length; i++) {
+          const target = (dcProgress > 0.2 && dcProgress < 0.85) ? (0.35 + Math.random() * 0.65) : 0.18;
+          dcGpuLoad[i] += (target - dcGpuLoad[i]) * 0.12;
+        }
+        if (Math.random() < 0.06) {
+          document.getElementById('mTps').textContent = Math.round(132 + Math.random() * 28);
+          document.getElementById('mTemp').textContent = Math.round(60 + dcProgress * 12) + '°C';
+        }
+      }
+
+      // Draw Fiber Optic Connections between Stages 0->1->2->3->4
+      for (let s = 0; s < 4; s++) {
+        const a = dcBoxes[s], b = dcBoxes[s + 1];
+        if (!a || !b) continue;
+        for (let strand = -1; strand <= 1; strand++) {
+          ctx.beginPath();
+          const mx = (a.cx + b.cx) * 0.5, my = (a.cy + b.cy) * 0.5 + strand * 16;
+          ctx.moveTo(a.cx, a.cy + strand * 10);
+          ctx.quadraticCurveTo(mx, my, b.cx, b.cy + strand * 10);
+          ctx.strokeStyle = strand === 0 ? 'rgba(0, 240, 255, 0.28)' : 'rgba(255, 46, 136, 0.16)';
+          ctx.lineWidth = strand === 0 ? 2 : 1;
+          ctx.stroke();
+        }
+      }
+
+      // Flowing Optical Data Packets
+      for (let k = dcPackets.length - 1; k >= 0; k--) {
+        const p = dcPackets[k];
+        if (!dcPaused) p.t += p.speed;
+        if (p.t >= 1) { p.t = -Math.random() * 0.3; }
+        if (p.t < 0) continue;
+        const a = dcBoxes[p.seg], b = dcBoxes[p.seg + 1];
+        if (!a || !b) continue;
+        const mx = (a.cx + b.cx) * 0.5, my = (a.cy + b.cy) * 0.5 + p.lane;
+        const t = p.t, u = 1 - t;
+        const px = u*u*a.cx + 2*u*t*mx + t*t*b.cx;
+        const py = u*u*a.cy + 2*u*t*my + t*t*b.cy;
+        ctx.beginPath(); ctx.arc(px, py, 3.2, 0, Math.PI * 2);
+        ctx.fillStyle = p.color; ctx.shadowColor = p.color; ctx.shadowBlur = 12;
+        ctx.fill(); ctx.shadowBlur = 0;
+      }
+
+      // Draw 5 Hardware Stage Modules
+      const titles = ['1. TOKENIZER', '2. FIBER SWITCH', '3. GPU CLUSTER (8× H100)', '4. PROBABILITY SAMPLER', '5. STREAMED OUTPUT'];
+      for (let i = 0; i < dcBoxes.length; i++) {
+        const b = dcBoxes[i];
+        const isSel = dcStageSelected === i, isHov = dcHoverStage === i;
+
+        // Card Glass Panel
+        roundRect(b.x, b.y, b.w, b.h, 16);
+        ctx.fillStyle = isSel ? 'rgba(16, 26, 46, 0.96)' : 'rgba(11, 15, 27, 0.92)';
+        ctx.fill();
+        ctx.lineWidth = isSel ? 2.2 : (isHov ? 1.8 : 1.2);
+        ctx.strokeStyle = isSel ? '#00f0ff' : (isHov ? 'rgba(0,240,255,0.65)' : 'rgba(130,210,255,0.22)');
+        ctx.stroke();
+
+        // Top Stage Title
+        ctx.font = '700 10px "JetBrains Mono", monospace';
+        ctx.textAlign = 'left'; ctx.fillStyle = isSel ? '#00f0ff' : '#8fb3d9';
+        ctx.fillText(titles[i], b.x + 12, b.y + 20);
+
+        const ix = b.x + 12, iy = b.y + 34, iw = b.w - 24, ih = b.h - 46;
+
+        if (i === 0) {
+          // Stage 1: Tokenizer pills
+          ctx.font = '600 11px "Inter", sans-serif';
+          ctx.fillStyle = '#ffffff';
+          ctx.fillText('"' + pr.text + '"', ix, iy + 8);
+          let ty = iy + 26;
+          pr.tokens.forEach((tok, idx) => {
+            if (ty + 20 > b.y + b.h - 6) return;
+            roundRect(ix, ty, iw, 20, 6);
+            ctx.fillStyle = idx % 2 === 0 ? 'rgba(0,240,255,0.14)' : 'rgba(255,46,136,0.16)';
+            ctx.fill();
+            ctx.font = '600 10px "JetBrains Mono", monospace';
+            ctx.fillStyle = '#fff'; ctx.fillText(tok, ix + 6, ty + 13);
+            ctx.textAlign = 'right'; ctx.fillStyle = '#00f0ff';
+            ctx.fillText('#' + pr.ids[idx], ix + iw - 6, ty + 13);
+            ctx.textAlign = 'left';
+            ty += 25;
+          });
+        } else if (i === 1) {
+          // Stage 2: Fiber Optical Switch Port Grid
+          const cols = 3, rows = Math.max(2, Math.floor(ih / 28));
+          const cw = (iw - (cols - 1) * 6) / cols, ch = Math.min(20, (ih - (rows - 1) * 6) / rows);
+          for (let r = 0; r < rows; r++) {
+            for (let c = 0; c < cols; c++) {
+              const blink = Math.sin(time * 0.008 + r * 2.1 + c * 1.4) > 0;
+              roundRect(ix + c * (cw + 6), iy + r * (ch + 6), cw, ch, 4);
+              ctx.fillStyle = blink ? 'rgba(0,240,255,0.45)' : 'rgba(255,46,136,0.16)';
+              ctx.fill();
+              ctx.strokeStyle = blink ? '#00f0ff' : 'rgba(255,255,255,0.12)';
+              ctx.lineWidth = 1; ctx.stroke();
+            }
+          }
+          ctx.font = '600 9px "JetBrains Mono", monospace';
+          ctx.fillStyle = '#8b9bb4';
+          ctx.fillText('400 Gbps NVLink', ix, b.y + b.h - 10);
+        } else if (i === 2) {
+          // Stage 3: 8× H100 GPU Tensor Core Matrix + Liquid Cooling Lines
+          const cols = 6, rows = 4;
+          const gap = 6;
+          const cw = (iw - gap * (cols - 1)) / cols;
+          const ch = Math.max(16, (ih - 26 - gap * (rows - 1)) / rows);
+          for (let r = 0; r < rows; r++) {
+            for (let c = 0; c < cols; c++) {
+              const load = dcGpuLoad[r * cols + c];
+              const gx = ix + c * (cw + gap), gy = iy + r * (ch + gap);
+              roundRect(gx, gy, cw, ch, 5);
+              ctx.fillStyle = load > 0.65
+                ? `rgba(255, 46, 136, ${(0.25 + load * 0.65).toFixed(2)})`
+                : `rgba(0, 240, 255, ${(0.12 + load * 0.65).toFixed(2)})`;
+              ctx.fill();
+              ctx.strokeStyle = load > 0.65 ? 'rgba(255,120,180,0.75)' : 'rgba(0,240,255,0.4)';
+              ctx.lineWidth = 1; ctx.stroke();
+            }
+          }
+          // Bottom HBM3 Memory & Cooling bar
+          const by = b.y + b.h - 18;
+          roundRect(ix, by, iw, 8, 4);
+          ctx.fillStyle = 'rgba(255,255,255,0.08)'; ctx.fill();
+          roundRect(ix, by, iw * (0.45 + 0.45 * Math.sin(time * 0.002 + 1) * 0.5 + 0.2), 8, 4);
+          const lg = ctx.createLinearGradient(ix, 0, ix + iw, 0);
+          lg.addColorStop(0, '#00f0ff'); lg.addColorStop(1, '#ff2e88');
+          ctx.fillStyle = lg; ctx.fill();
+          ctx.font = '600 9px "JetBrains Mono", monospace';
+          ctx.fillStyle = '#c8e6ff';
+          ctx.fillText('HBM3 VRAM • MATRIX MULTIPLY • LIQUID COOLED', ix, by - 4);
+        } else if (i === 3) {
+          // Stage 4: Softmax Probability Bars
+          let by = iy + 6;
+          pr.probs.forEach(([word, pct], idx) => {
+            if (by + 24 > b.y + b.h - 4) return;
+            ctx.font = '600 10px "JetBrains Mono", monospace';
+            ctx.fillStyle = idx === 0 ? '#ffffff' : '#9ab0cc';
+            ctx.fillText(word, ix, by + 9);
+            ctx.textAlign = 'right'; ctx.fillStyle = idx === 0 ? '#00f0ff' : '#ff5ea8';
+            ctx.fillText(Math.round(pct * 100) + '%', ix + iw, by + 9);
+            ctx.textAlign = 'left';
+            roundRect(ix, by + 13, iw, 6, 3);
+            ctx.fillStyle = 'rgba(255,255,255,0.08)'; ctx.fill();
+            roundRect(ix, by + 13, iw * pct * Math.min(1, dcProgress * 1.5), 6, 3);
+            ctx.fillStyle = idx === 0 ? '#00f0ff' : '#ff2e88'; ctx.fill();
+            by += 30;
+          });
+        } else if (i === 4) {
+          // Stage 5: Streamed Answer Box
+          const shown = pr.output.slice(0, Math.floor(dcStreamChars));
+          ctx.font = '500 11.5px "Inter", sans-serif';
+          ctx.fillStyle = '#e8fcff';
+          wrapText(ctx, shown + (Math.floor(time / 450) % 2 ? ' ▮' : ''), ix, iy + 14, iw, 17);
+        }
+      }
+    }
+
+    function wrapText(c, text, x, y, maxW, lh) {
+      const words = text.split(' ');
+      let line = '';
+      for (const w of words) {
+        const test = line + w + ' ';
+        if (c.measureText(test).width > maxW && line) {
+          c.fillText(line, x, y); line = w + ' '; y += lh;
+        } else line = test;
+      }
+      c.fillText(line, x, y);
+    }
+
+    // =========================================================================
+    // 5. INSPECTOR & TEACHING UI
+    // =========================================================================
+    const inspEl = document.getElementById('inspector');
+    const inspTag = document.getElementById('inspTag');
+    const inspTitle = document.getElementById('inspTitle');
+    const inspBody = document.getElementById('inspBody');
+    const inspStats = document.getElementById('inspStats');
+    const inspActions = document.getElementById('inspActions');
+
+    function hideInspector() {
+      inspEl.classList.add('hidden');
+      document.querySelectorAll('.lesson-pill').forEach(p => p.classList.remove('active'));
+    }
+
+    function showNeuronInspector(l, i) {
+      selectedNeuron = { l, i };
+      const val = acts[l][i], isM = muted[l][i];
+      const bias = l > 0 ? biases[l][i] : 0;
+      inspTag.textContent = LAYER_NAMES[l];
+      inspTitle.textContent = l === 0 ? `Input: ${INPUT_NAMES[i]}` : (l === ARCH.length - 1 ? `Output: ${OUTPUT_NAMES[i]}` : `Hidden Neuron H${l}-${i + 1}`);
+
+      const desc = l === 0
+        ? 'Input neurons receive raw numbers (like pixel brightness or coordinates) and pass them forward along weighted connections.'
+        : (l === ARCH.length - 1
+          ? 'Output neurons combine all hidden features into a final prediction score. Cyan means high confidence for Class A; Pink means Class B.'
+          : 'Hidden neurons are tiny pattern detectors. Each multiplies every incoming signal by a learned weight, adds its bias, and decides how strongly to fire. Cyan = positive weight, Pink = negative weight.');
+
+      inspBody.textContent = desc;
+      inspStats.innerHTML = `
+        <div class="stat-box"><span class="k">Activation</span><span class="v" style="color:${val >= 0 ? '#00f0ff' : '#ff2e88'}">${val.toFixed(3)}</span></div>
+        <div class="stat-box"><span class="k">${l > 0 ? 'Learned Bias' : 'Status'}</span><span class="v">${l > 0 ? bias.toFixed(3) : 'LIVE INPUT'}</span></div>
+      `;
+      inspActions.innerHTML = `<button class="mini-btn ${isM ? '' : 'danger'}" id="btnToggleMute">${isM ? 'Restore Neuron' : 'Mute Neuron (Ablation)'}</button>`;
+      document.getElementById('btnToggleMute').onclick = () => {
+        muted[l][i] = !muted[l][i];
+        forward(testPoint ? [testPoint.x, testPoint.y] : [0.35, -0.25]);
+        renderBoundary();
+        showNeuronInspector(l, i);
+      };
+      inspEl.classList.remove('hidden');
+    }
+
+    const NEURAL_LESSONS = [
+      { tag: 'STEP 1 • INPUTS', title: 'Turning Reality Into Numbers', body: 'Every AI starts by turning images, words, or coordinates into numbers at the Input Layer (left column). Tap the small AI Output Map on the right to feed a custom coordinate into these inputs!', l: 0, i: 0 },
+      { tag: 'STEP 2 • WEIGHTS & SYNAPSES', title: 'How Knowledge Is Stored', body: 'Those glowing curved threads are Weights. Thicker cyan lines amplify a signal (+); pink lines suppress it (-). An AI "brain" is literally just millions or billions of these numbers tuned over time.', l: 1, i: 2 },
+      { tag: 'STEP 3 • HIDDEN LAYERS', title: 'Why They Are Called "Hidden"', body: 'Nobody programs what the middle columns look for! During training, Hidden Layer 1 learns simple lines, Layer 2 combines them into curves, and Layer 3 recognizes complex shapes — automatically.', l: 2, i: 3 },
+      { tag: 'STEP 4 • BACKPROPAGATION', title: 'Learning From Mistakes', body: 'When the AI guesses wrong, an error wave (amber pulses) flows BACKWARD from right to left. Every connection adjusts its weight slightly so the Loss score drops next time. Watch the Loss number fall!', l: 3, i: 2, backprop: true },
+      { tag: 'STEP 5 • PREDICTION', title: 'Producing the Final Output', body: 'At the far right, the Output Layer votes on the final answer. Look at the mini Output Map: as the Epoch climbs, the AI learns to cleanly wrap around the Ring, Clusters, or Spiral!', l: 4, i: 0 }
+    ];
+
+    function showLesson(idx) {
+      const L = NEURAL_LESSONS[idx];
+      selectedNeuron = { l: L.l, i: L.i };
+      inspTag.textContent = L.tag;
+      inspTitle.textContent = L.title;
+      inspBody.textContent = L.body;
+      inspStats.innerHTML = '';
+      inspActions.innerHTML = idx < 4
+        ? `<button class="mini-btn" id="btnNextLesson">Next Step →</button>`
+        : `<button class="mini-btn" id="btnSwitchToDc">See the Data Center →</button>`;
+      if (L.backprop) spawnNeuralPulses(-1); else spawnNeuralPulses(1);
+      if (idx < 4) document.getElementById('btnNextLesson').onclick = () => selectLessonPill(idx + 1);
+      else document.getElementById('btnSwitchToDc').onclick = () => setMode('datacenter');
+      inspEl.classList.remove('hidden');
+    }
+
+    function showDcStage(idx) {
+      dcStageSelected = idx;
+      const info = DC_INFO[idx];
+      inspTag.textContent = info.tag;
+      inspTitle.textContent = info.title;
+      inspBody.textContent = info.body;
+      inspStats.innerHTML = '';
+      inspActions.innerHTML = idx < 4
+        ? `<button class="mini-btn" id="btnNextDc">Next Hardware Stage →</button>`
+        : `<button class="mini-btn" id="btnReplayDc">⚡ Replay Prompt Flow</button>`;
+      if (idx < 4) document.getElementById('btnNextDc').onclick = () => selectDcPill(idx + 1);
+      else document.getElementById('btnReplayDc').onclick = () => triggerPromptFlow();
+      inspEl.classList.remove('hidden');
+    }
+
+    function selectLessonPill(idx) {
+      document.querySelectorAll('#neuralLessons .lesson-pill').forEach((p, k) => p.classList.toggle('active', k === idx));
+      showLesson(idx);
+    }
+    function selectDcPill(idx) {
+      document.querySelectorAll('#dcLessons .lesson-pill').forEach((p, k) => p.classList.toggle('active', k === idx));
+      showDcStage(idx);
+    }
+
+    // =========================================================================
+    // 6. EVENTS & INTERACTION
+    // =========================================================================
+    function getPointerPos(e) {
+      const r = canvas.getBoundingClientRect();
+      return { x: e.clientX - r.left, y: e.clientY - r.top };
+    }
+
+    canvas.addEventListener('mousemove', e => {
+      const p = getPointerPos(e);
+      if (mode === 'neural') {
+        hoverNeuron = null;
+        for (let l = 0; l < ARCH.length; l++) {
+          for (let i = 0; i < ARCH[l]; i++) {
+            const n = nodePositions[l][i];
+            if (Math.hypot(p.x - n.x, p.y - n.y) <= n.r + 9) { hoverNeuron = { l, i }; break; }
+          }
+        }
+        canvas.style.cursor = hoverNeuron ? 'pointer' : 'crosshair';
+      } else {
+        dcHoverStage = null;
+        for (const b of dcBoxes) {
+          if (p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h) { dcHoverStage = b.idx; break; }
+        }
+        canvas.style.cursor = dcHoverStage !== null ? 'pointer' : 'default';
+      }
+    });
+
+    canvas.addEventListener('click', e => {
+      const p = getPointerPos(e);
+      if (mode === 'neural') {
+        for (let l = 0; l < ARCH.length; l++) {
+          for (let i = 0; i < ARCH[l]; i++) {
+            const n = nodePositions[l][i];
+            if (Math.hypot(p.x - n.x, p.y - n.y) <= n.r + 12) {
+              document.querySelectorAll('.lesson-pill').forEach(el => el.classList.remove('active'));
+              showNeuronInspector(l, i);
+              spawnNeuralPulses(1);
+              return;
+            }
+          }
+        }
+        selectedNeuron = null;
+        hideInspector();
+      } else {
+        for (const b of dcBoxes) {
+          if (p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h) {
+            selectDcPill(b.idx);
+            return;
+          }
+        }
+        dcStageSelected = null;
+        hideInspector();
+      }
+    });
+
+    // Click mini output map to push a custom coordinate through the network
+    bCanvas.addEventListener('click', e => {
+      const r = bCanvas.getBoundingClientRect();
+      const x = ((e.clientX - r.left) / r.width) * 2 - 1;
+      const y = ((e.clientY - r.top) / r.height) * 2 - 1;
+      testPoint = { x, y };
+      forward([x, y]);
+      spawnNeuralPulses(1);
+      renderBoundary();
+    });
+
+    function setMode(m) {
+      mode = m;
+      hideInspector();
+      const isN = m === 'neural';
+      document.getElementById('btnModeNeural').classList.toggle('active', isN);
+      document.getElementById('btnModeDC').classList.toggle('active', !isN);
+      document.getElementById('neuralMetrics').classList.toggle('hidden', !isN);
+      document.getElementById('dcMetrics').classList.toggle('hidden', isN);
+      document.getElementById('boundaryCard').classList.toggle('hidden', !isN);
+      document.getElementById('neuralControls').classList.toggle('hidden', !isN);
+      document.getElementById('dcControls').classList.toggle('hidden', isN);
+      document.getElementById('neuralLessons').classList.toggle('hidden', !isN);
+      document.getElementById('dcLessons').classList.toggle('hidden', isN);
+      document.getElementById('hintPill').textContent = isN
+        ? 'Click any glowing neuron to inspect its math • Click the output map to send a custom signal'
+        : 'Click any hardware block to learn how data centers process your prompt';
+      if (!isN) triggerPromptFlow();
+    }
+
+    document.getElementById('btnModeNeural').onclick = () => setMode('neural');
+    document.getElementById('btnModeDC').onclick = () => setMode('datacenter');
+    document.getElementById('inspClose').onclick = () => { selectedNeuron = null; dcStageSelected = null; hideInspector(); };
+
+    document.getElementById('btnPlay').onclick = function() {
+      isTraining = !isTraining;
+      this.textContent = isTraining ? '⏸ Pause' : '▶ Train';
+      document.getElementById('mPhase').textContent = isTraining ? 'TRAINING' : 'PAUSED';
+    };
+    document.getElementById('btnPulse').onclick = () => {
+      document.getElementById('mPhase').textContent = 'FORWARD';
+      spawnNeuralPulses(1);
+    };
+    document.getElementById('btnBackprop').onclick = () => {
+      document.getElementById('mPhase').textContent = 'BACKPROP';
+      trainStep(0.05);
+      spawnNeuralPulses(-1);
+      renderBoundary();
+    };
+    document.getElementById('btnReset').onclick = initNetwork;
+
+    document.querySelectorAll('[data-dataset]').forEach(btn => {
+      btn.onclick = () => {
+        document.querySelectorAll('[data-dataset]').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        datasetType = btn.dataset.dataset;
+        initNetwork();
+      };
+    });
+
+    document.querySelectorAll('#neuralLessons .lesson-pill').forEach(p => {
+      p.onclick = () => selectLessonPill(Number(p.dataset.lesson));
+    });
+    document.querySelectorAll('#dcLessons .lesson-pill').forEach(p => {
+      p.onclick = () => selectDcPill(Number(p.dataset.dcStage));
+    });
+
+    document.getElementById('btnSendPrompt').onclick = triggerPromptFlow;
+    document.querySelectorAll('[data-prompt]').forEach(btn => {
+      btn.onclick = () => {
+        document.querySelectorAll('[data-prompt]').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        dcPromptIdx = Number(btn.dataset.prompt);
+        triggerPromptFlow();
+      };
+    });
+    document.getElementById('btnDcPause').onclick = function() {
+      dcPaused = !dcPaused;
+      this.textContent = dcPaused ? '▶ Resume' : '⏸ Pause Flow';
+    };
+
+    // =========================================================================
+    // 7. MAIN ANIMATION LOOP
+    // =========================================================================
+    let frame = 0;
+    function loop(time) {
+      frame++;
+      ctx.clearRect(0, 0, W, H);
+
+      if (mode === 'neural') {
+        if (isTraining && frame % 2 === 0) {
+          trainStep(0.036);
+          if (frame % 14 === 0) renderBoundary();
+          if (frame % 26 === 0) spawnNeuralPulses(frame % 78 === 0 ? -1 : 1);
+          document.getElementById('mEpoch').textContent = String(epoch).padStart(4, '0');
+          document.getElementById('mLoss').textContent = loss.toFixed(3);
+          if (selectedNeuron && frame % 12 === 0) {
+            const vEl = inspStats.querySelector('.v');
+            if (vEl) vEl.textContent = acts[selectedNeuron.l][selectedNeuron.i].toFixed(3);
+          }
+        }
+        drawNeuralView(time);
+      } else {
+        drawDataCenterView(time);
+      }
+
+      requestAnimationFrame(loop);
+    }
+
+    window.addEventListener('resize', resize);
+    resize();
+    initNetwork();
+    spawnNeuralPulses(1);
+    requestAnimationFrame(loop);
+  })();
+  </script>
+</body>
+</html>
