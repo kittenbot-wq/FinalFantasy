@@ -1,0 +1,1378 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Neural Cortex Visualizer — How AI Thinks | KITT3NBOT LABS</title>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&family=Orbitron:wght@600;700&display=swap" rel="stylesheet">
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    /* ===== THEME 1: WILD NEON PRISM (Hot Pink, Magenta, Violet, Cyan) ===== */
+    :root {
+      --bg: #080412;
+      --bg-grad:
+        radial-gradient(ellipse 75% 55% at 50% 45%, rgba(110, 20, 120, 0.28) 0%, transparent 72%),
+        radial-gradient(circle at 16% 80%, rgba(255, 42, 157, 0.16) 0%, transparent 48%),
+        radial-gradient(circle at 84% 18%, rgba(0, 240, 255, 0.14) 0%, transparent 46%),
+        #080412;
+      --panel: rgba(16, 10, 30, 0.84);
+      --panel-solid: rgba(15, 10, 28, 0.95);
+      --border: rgba(255, 110, 205, 0.24);
+      --border-hi: rgba(255, 42, 157, 0.7);
+      --accent1: #ff2a9d;
+      --accent2: #00f0ff;
+      --accent3: #d946ef;
+      --amber: #ffb84d;
+      --text: #fff2fb;
+      --text-soft: #d9c8e8;
+      --muted: #a08cb5;
+      --btn-bg: rgba(255, 255, 255, 0.06);
+      --btn-border: rgba(255, 130, 210, 0.22);
+      --shadow: 0 12px 34px rgba(0, 0, 0, 0.72);
+    }
+
+    /* ===== THEME 2: BIO-MEDICAL CLINICAL LIGHTBOX (Non-CS / Healthcare Appeal) ===== */
+    body.medical {
+      --bg: #eef4f8;
+      --bg-grad:
+        radial-gradient(ellipse 80% 60% at 50% 44%, rgba(255, 255, 255, 0.92) 0%, rgba(232, 242, 249, 0.7) 58%, rgba(214, 230, 242, 0.9) 100%),
+        linear-gradient(rgba(14, 116, 144, 0.045) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(14, 116, 144, 0.045) 1px, transparent 1px);
+      --panel: rgba(255, 255, 255, 0.86);
+      --panel-solid: rgba(255, 255, 255, 0.96);
+      --border: rgba(15, 118, 148, 0.18);
+      --border-hi: rgba(225, 29, 102, 0.55);
+      --accent1: #e11d66;   /* Arterial Rose / Clinical Stain Pink */
+      --accent2: #0891b2;   /* Surgical Teal */
+      --accent3: #9333ea;   /* Histology Violet */
+      --amber: #d97706;
+      --text: #0f1f30;
+      --text-soft: #334a61;
+      --muted: #5f768c;
+      --btn-bg: rgba(15, 31, 48, 0.045);
+      --btn-border: rgba(15, 118, 148, 0.2);
+      --shadow: 0 10px 28px rgba(15, 45, 75, 0.12);
+    }
+
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: var(--bg); color: var(--text);
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      -webkit-font-smoothing: antialiased; user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      transition: background 0.35s ease, color 0.35s ease;
+    }
+
+    #stage {
+      position: fixed; inset: 0; width: 100%; height: 100%; display: block; cursor: crosshair;
+      background-image: var(--bg-grad);
+      background-size: 100% 100%, 34px 34px, 34px 34px;
+      transition: background 0.35s ease;
+    }
+
+    /* ===== TOP HUD ===== */
+    .hud-top {
+      position: fixed; top: 0; left: 0; right: 0; padding: 12px 16px;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+      z-index: 20; pointer-events: none;
+    }
+    .hud-top > * { pointer-events: auto; }
+
+    .brand-telemetry {
+      display: flex; align-items: center; gap: 14px;
+      background: var(--panel); border: 1px solid var(--border);
+      backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+      padding: 8px 14px; border-radius: 14px; box-shadow: var(--shadow);
+    }
+    .brand {
+      font-family: 'Orbitron', sans-serif; font-size: 0.76rem; font-weight: 700; letter-spacing: 1.4px;
+      color: var(--text); display: flex; align-items: center; gap: 8px;
+    }
+    body.medical .brand { font-family: 'Plus Jakarta Sans', sans-serif; letter-spacing: 0.6px; font-size: 0.84rem; }
+    .brand .dot {
+      width: 8px; height: 8px; border-radius: 50%; background: var(--accent1);
+      box-shadow: 0 0 10px var(--accent1); animation: pulseDot 1.8s ease-in-out infinite;
+    }
+    @keyframes pulseDot { 0%,100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.35; transform: scale(0.75); } }
+
+    .metrics {
+      display: flex; align-items: center; gap: 14px;
+      font-family: 'JetBrains Mono', monospace; font-size: 0.76rem;
+      border-left: 1px solid var(--border); padding-left: 14px;
+    }
+    .metric { display: flex; flex-direction: column; line-height: 1.15; }
+    .metric-label { font-size: 0.58rem; color: var(--muted); letter-spacing: 0.9px; text-transform: uppercase; }
+    .metric-val { font-weight: 700; color: var(--text); }
+    .metric-val.c1 { color: var(--accent1); }
+    .metric-val.c2 { color: var(--accent2); }
+    .metric-val.c3 { color: var(--amber); }
+
+    .hud-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+    .pill-switch {
+      display: flex; gap: 4px; background: var(--panel); border: 1px solid var(--border);
+      backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+      padding: 4px; border-radius: 14px; box-shadow: var(--shadow);
+    }
+    .switch-btn {
+      border: 0; background: transparent; color: var(--muted);
+      font-family: 'JetBrains Mono', monospace; font-size: 0.7rem; font-weight: 600; letter-spacing: 0.6px;
+      padding: 7px 12px; border-radius: 10px; cursor: pointer; transition: all 0.2s; text-transform: uppercase;
+      white-space: nowrap;
+    }
+    .switch-btn:hover { color: var(--text); }
+    .switch-btn.active {
+      background: linear-gradient(135deg, rgba(255, 42, 157, 0.26), rgba(0, 240, 255, 0.22));
+      color: var(--text);
+      box-shadow: inset 0 0 0 1px var(--border-hi), 0 0 14px rgba(255, 42, 157, 0.2);
+    }
+    body.medical .switch-btn.active {
+      background: linear-gradient(135deg, rgba(225, 29, 102, 0.14), rgba(8, 145, 178, 0.14));
+      color: #0f1f30;
+      box-shadow: inset 0 0 0 1px rgba(225, 29, 102, 0.45);
+    }
+
+    /* ===== MINI DIAGNOSTIC OUTPUT MAP + LIVE VITALS WAVEFORM ===== */
+    .boundary-card {
+      position: fixed; right: 16px; top: 72px; width: 152px;
+      background: var(--panel); border: 1px solid var(--border);
+      backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+      border-radius: 16px; padding: 10px; z-index: 15; box-shadow: var(--shadow);
+      transition: opacity 0.25s, transform 0.25s;
+    }
+    .boundary-card.hidden { opacity: 0; pointer-events: none; transform: translateY(-8px); }
+    .boundary-head {
+      display: flex; justify-content: space-between; align-items: center;
+      font-family: 'JetBrains Mono', monospace; font-size: 0.62rem; color: var(--muted);
+      letter-spacing: 0.7px; text-transform: uppercase; margin-bottom: 6px;
+    }
+    .boundary-head span:last-child { color: var(--accent1); font-weight: 700; }
+    #boundaryCanvas {
+      width: 130px; height: 118px; border-radius: 10px; display: block;
+      border: 1px solid var(--border); background: #0a0614; cursor: pointer;
+    }
+    body.medical #boundaryCanvas { background: #f8fbfd; }
+    #ecgCanvas {
+      width: 130px; height: 32px; border-radius: 7px; display: block; margin-top: 7px;
+      border: 1px solid var(--border); background: rgba(0, 0, 0, 0.28);
+    }
+    body.medical #ecgCanvas { background: rgba(15, 118, 148, 0.06); }
+    .boundary-sub { font-size: 0.64rem; color: var(--muted); margin-top: 5px; text-align: center; }
+
+    /* ===== INSPECTOR / TEACHING POPOVER ===== */
+    .inspector {
+      position: fixed; left: 16px; top: 74px; width: min(350px, calc(100vw - 32px));
+      background: var(--panel-solid); border: 1px solid var(--border-hi);
+      backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+      border-radius: 18px; padding: 15px 17px; z-index: 25; box-shadow: var(--shadow);
+      transition: opacity 0.2s, transform 0.2s;
+    }
+    .inspector.hidden { opacity: 0; pointer-events: none; transform: translateY(-10px); }
+    .insp-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; margin-bottom: 8px; }
+    .insp-tag { font-family: 'JetBrains Mono', monospace; font-size: 0.64rem; text-transform: uppercase; letter-spacing: 1px; color: var(--accent1); margin-bottom: 2px; font-weight: 700; }
+    .insp-title { font-size: 1.02rem; font-weight: 700; color: var(--text); }
+    .insp-close { background: var(--btn-bg); border: 1px solid var(--border); color: var(--text); width: 26px; height: 26px; border-radius: 8px; cursor: pointer; font-size: 1rem; flex: none; }
+    .insp-close:hover { background: rgba(255, 42, 157, 0.25); }
+    .insp-body { font-size: 0.85rem; line-height: 1.52; color: var(--text-soft); margin-bottom: 11px; }
+    .insp-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+    .stat-box { background: var(--btn-bg); border: 1px solid var(--border); border-radius: 10px; padding: 7px 9px; font-family: 'JetBrains Mono', monospace; }
+    .stat-box .k { font-size: 0.58rem; color: var(--muted); text-transform: uppercase; display: block; }
+    .stat-box .v { font-size: 0.84rem; font-weight: 700; color: var(--text); }
+    .insp-actions { display: flex; gap: 8px; }
+    .mini-btn {
+      flex: 1; border: 1px solid var(--border-hi); background: linear-gradient(135deg, rgba(255,42,157,0.18), rgba(0,240,255,0.14));
+      color: var(--text); font-family: 'JetBrains Mono', monospace; font-size: 0.72rem; font-weight: 600;
+      padding: 8px 10px; border-radius: 10px; cursor: pointer; transition: 0.18s;
+    }
+    .mini-btn:hover { filter: brightness(1.15); }
+
+    /* ===== BOTTOM CONTROL DOCK ===== */
+    .dock {
+      position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%);
+      width: min(790px, calc(100vw - 24px));
+      background: var(--panel); border: 1px solid var(--border);
+      backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+      border-radius: 18px; padding: 10px 14px; z-index: 20; box-shadow: var(--shadow);
+      display: flex; flex-direction: column; gap: 9px;
+    }
+    .dock-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+    .btn-group { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+    .ctrl-btn {
+      border: 1px solid var(--btn-border); background: var(--btn-bg); color: var(--text-soft);
+      font-family: 'JetBrains Mono', monospace; font-size: 0.71rem; font-weight: 600;
+      padding: 7px 11px; border-radius: 10px; cursor: pointer; transition: 0.18s;
+      display: inline-flex; align-items: center; gap: 5px;
+    }
+    .ctrl-btn:hover { color: var(--text); border-color: var(--border-hi); }
+    .ctrl-btn.primary {
+      background: linear-gradient(135deg, rgba(255,42,157,0.28), rgba(217,70,239,0.24));
+      border-color: var(--accent1); color: var(--text);
+    }
+    body.medical .ctrl-btn.primary { background: rgba(225, 29, 102, 0.12); color: #9f1239; }
+    .ctrl-btn.cyan {
+      background: linear-gradient(135deg, rgba(0,240,255,0.22), rgba(56,182,255,0.2));
+      border-color: var(--accent2); color: var(--text);
+    }
+    body.medical .ctrl-btn.cyan { background: rgba(8, 145, 178, 0.12); color: #0e7490; }
+    .ctrl-btn.active { border-color: var(--accent1); color: var(--accent1); background: rgba(255, 42, 157, 0.13); }
+
+    .lesson-strip {
+      display: flex; align-items: center; gap: 6px; overflow-x: auto;
+      padding-top: 6px; border-top: 1px solid var(--border); scrollbar-width: none;
+    }
+    .lesson-strip::-webkit-scrollbar { display: none; }
+    .lesson-label { font-family: 'JetBrains Mono', monospace; font-size: 0.64rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.8px; flex: none; margin-right: 4px; }
+    .lesson-pill {
+      flex: none; border: 1px solid var(--btn-border); background: var(--btn-bg);
+      color: var(--text-soft); font-size: 0.72rem; font-weight: 500;
+      padding: 5px 11px; border-radius: 999px; cursor: pointer; transition: 0.18s;
+    }
+    .lesson-pill:hover, .lesson-pill.active {
+      border-color: var(--accent1); background: rgba(255, 42, 157, 0.16); color: var(--text);
+    }
+
+    .hint-pill {
+      position: fixed; bottom: 118px; left: 50%; transform: translateX(-50%);
+      font-family: 'JetBrains Mono', monospace; font-size: 0.68rem; color: var(--muted);
+      background: var(--panel); border: 1px solid var(--border);
+      padding: 5px 13px; border-radius: 999px; pointer-events: none; z-index: 12; white-space: nowrap;
+    }
+    .hidden { display: none !important; }
+
+    @media (max-width: 720px) {
+      .hud-top { padding: 8px 10px; gap: 6px; }
+      .brand-telemetry { width: 100%; justify-content: space-between; padding: 6px 11px; }
+      .hud-right { width: 100%; justify-content: space-between; }
+      .pill-switch { flex: 1; }
+      .switch-btn { flex: 1; text-align: center; padding: 6px 6px; font-size: 0.64rem; }
+      .boundary-card { top: auto; bottom: 130px; right: 10px; width: 106px; padding: 6px; }
+      #boundaryCanvas { width: 92px; height: 86px; }
+      #ecgCanvas { width: 92px; height: 22px; margin-top: 4px; }
+      .boundary-sub { display: none; }
+      .inspector { top: 98px; left: 10px; width: calc(100vw - 20px); }
+      .hint-pill { display: none; }
+      .dock { bottom: 8px; padding: 8px 10px; width: calc(100vw - 16px); gap: 7px; }
+      .ctrl-btn { padding: 6px 8px; font-size: 0.65rem; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="stage"></canvas>
+
+  <!-- TOP HUD -->
+  <header class="hud-top">
+    <div class="brand-telemetry">
+      <div class="brand"><span class="dot"></span><span id="brandTitle">NEURAL CORTEX</span></div>
+      <div class="metrics" id="neuralMetrics">
+        <div class="metric"><span class="metric-label" id="lblEpoch">Epoch</span><span class="metric-val" id="mEpoch">0000</span></div>
+        <div class="metric"><span class="metric-label" id="lblLoss">Loss</span><span class="metric-val c1" id="mLoss">0.693</span></div>
+        <div class="metric"><span class="metric-label" id="lblPhase">State</span><span class="metric-val c2" id="mPhase">LEARNING</span></div>
+      </div>
+      <div class="metrics hidden" id="dcMetrics">
+        <div class="metric"><span class="metric-label" id="lblCluster">Compute</span><span class="metric-val c2" id="mCluster">8× H100</span></div>
+        <div class="metric"><span class="metric-label" id="lblRate">Tokens/s</span><span class="metric-val c3" id="mTps">156</span></div>
+        <div class="metric"><span class="metric-label">Cooling</span><span class="metric-val c1" id="mTemp">61°C</span></div>
+      </div>
+    </div>
+
+    <div class="hud-right">
+      <div class="pill-switch" role="tablist">
+        <button class="switch-btn active" id="btnModeNeural">7-Layer Brain</button>
+        <button class="switch-btn" id="btnModeDC">Data Center</button>
+      </div>
+      <div class="pill-switch" role="tablist">
+        <button class="switch-btn active" id="btnThemeNeon">✨ Wild Pink</button>
+        <button class="switch-btn" id="btnThemeMed">🩺 Bio-Medical</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- LIVE DECISION MAP + ECG/VITALS LEARNING CURVE -->
+  <aside class="boundary-card" id="boundaryCard">
+    <div class="boundary-head"><span id="lblMap">Pattern Map</span><span id="accLabel">50%</span></div>
+    <canvas id="boundaryCanvas" width="130" height="118" title="Tap to test a point through all 7 layers"></canvas>
+    <canvas id="ecgCanvas" width="130" height="32" title="Live learning accuracy waveform"></canvas>
+    <div class="boundary-sub" id="lblMapSub">Tap map to test a sample</div>
+  </aside>
+
+  <!-- INTERACTIVE TEACHING POPOVER -->
+  <section class="inspector hidden" id="inspector">
+    <div class="insp-top">
+      <div>
+        <div class="insp-tag" id="inspTag">CORTICAL LAYER</div>
+        <h3 class="insp-title" id="inspTitle">Neuron</h3>
+      </div>
+      <button class="insp-close" id="inspClose" aria-label="Close">×</button>
+    </div>
+    <p class="insp-body" id="inspBody"></p>
+    <div class="insp-stats" id="inspStats"></div>
+    <div class="insp-actions" id="inspActions"></div>
+  </section>
+
+  <div class="hint-pill" id="hintPill">Tap any of the 56 glowing neurons to trace its 7-layer pathways • Switch to 🩺 Bio-Medical for clinical view</div>
+
+  <!-- BOTTOM CONTROL DOCK -->
+  <footer class="dock">
+    <div class="dock-row" id="neuralControls">
+      <div class="btn-group">
+        <button class="ctrl-btn primary" id="btnPlay">⏸ Pause</button>
+        <button class="ctrl-btn cyan" id="btnPulse">⚡ Forward Wave</button>
+        <button class="ctrl-btn" id="btnBackprop">↺ Feedback Wave</button>
+        <button class="ctrl-btn" id="btnReset">Reset</button>
+      </div>
+      <div class="btn-group">
+        <button class="ctrl-btn active" data-dataset="circle" id="dsCircle">Ring</button>
+        <button class="ctrl-btn" data-dataset="xor" id="dsXor">Clusters</button>
+        <button class="ctrl-btn" data-dataset="spiral" id="dsSpiral">Spiral</button>
+      </div>
+    </div>
+
+    <div class="dock-row hidden" id="dcControls">
+      <div class="btn-group">
+        <button class="ctrl-btn primary" id="btnSendPrompt">⚡ Run Analysis</button>
+        <button class="ctrl-btn active" data-prompt="0" id="prBtn0">"Consciousness"</button>
+        <button class="ctrl-btn" data-prompt="1" id="prBtn1">"Scan MRI Tissue"</button>
+        <button class="ctrl-btn" data-prompt="2">"Neon Haiku"</button>
+      </div>
+      <div class="btn-group">
+        <button class="ctrl-btn" id="btnDcPause">⏸ Pause</button>
+      </div>
+    </div>
+
+    <div class="lesson-strip" id="neuralLessons">
+      <span class="lesson-label" id="lblTeach">Walkthrough:</span>
+      <button class="lesson-pill" data-lesson="0">1. Sensory Inputs</button>
+      <button class="lesson-pill" data-lesson="1">2. Synaptic Weights</button>
+      <button class="lesson-pill" data-lesson="2">3. Deep Hidden Layers</button>
+      <button class="lesson-pill" data-lesson="3">4. Learning From Error</button>
+      <button class="lesson-pill" data-lesson="4">5. Final Decision</button>
+    </div>
+
+    <div class="lesson-strip hidden" id="dcLessons">
+      <span class="lesson-label">System Tour:</span>
+      <button class="lesson-pill" data-dc-stage="0">1. Encoder</button>
+      <button class="lesson-pill" data-dc-stage="1">2. Optical Bus</button>
+      <button class="lesson-pill" data-dc-stage="2">3. Parallel Compute</button>
+      <button class="lesson-pill" data-dc-stage="3">4. Confidence Odds</button>
+      <button class="lesson-pill" data-dc-stage="4">5. Final Report</button>
+    </div>
+  </footer>
+
+  <script>
+  (function() {
+    // =========================================================================
+    // 1. DEEP 7-LAYER LIVE NEURAL NETWORK (56 Neurons • 528 Curved Synapses)
+    // =========================================================================
+    const ARCH = [5, 10, 12, 12, 10, 7, 2];
+    const TECH_LAYERS = ['Input', 'Hidden 1', 'Hidden 2', 'Hidden 3', 'Hidden 4', 'Hidden 5', 'Output'];
+    const MED_LAYERS  = ['Receptors', 'Cortex L1', 'Cortex L2', 'Cortex L3', 'Cortex L4', 'Cortex L5', 'Diagnosis'];
+    const INPUT_TECH  = ['X', 'Y', 'X²', 'Y²', 'Wave'];
+    const INPUT_MED   = ['Marker A', 'Marker B', 'Radius X', 'Radius Y', 'Texture'];
+
+    let weights = [], vWeights = [], biases = [], vBiases = [], acts = [], muted = [];
+    let epoch = 0, loss = 0.693, accuracy = 0.5, lossHistory = [];
+    let datasetType = 'circle', dataPoints = [];
+    let isTraining = true, selectedNeuron = null, hoverNeuron = null, testPoint = null;
+    let pulses = [], ambientDots = [];
+
+    let mode = 'neural';     // 'neural' | 'datacenter'
+    let theme = 'neon';      // 'neon' | 'medical'
+
+    const randn = () => (Math.random() + Math.random() + Math.random() - 1.5) * 1.1;
+
+    function buildDataset(type) {
+      datasetType = type;
+      dataPoints = [];
+      const N = 120;
+      for (let k = 0; k < N; k++) {
+        if (type === 'circle') {
+          const inner = k < N / 2;
+          const r = inner ? Math.random() * 0.44 : 0.62 + Math.random() * 0.34;
+          const a = Math.random() * Math.PI * 2;
+          dataPoints.push({ x: Math.cos(a) * r, y: Math.sin(a) * r, label: inner ? 1 : 0 });
+        } else if (type === 'xor') {
+          const x = Math.random() * 1.8 - 0.9, y = Math.random() * 1.8 - 0.9;
+          dataPoints.push({ x, y, label: x * y > 0 ? 1 : 0 });
+        } else {
+          const cls = k % 2;
+          const t = (k / N) * 1.8 * Math.PI + (cls ? Math.PI : 0);
+          const r = (k / N) * 0.85 + 0.08;
+          dataPoints.push({ x: Math.cos(t)*r + (Math.random()-0.5)*0.08, y: Math.sin(t)*r + (Math.random()-0.5)*0.08, label: cls });
+        }
+      }
+    }
+
+    function initNetwork() {
+      weights = []; vWeights = []; biases = []; vBiases = []; acts = []; muted = [];
+      epoch = 0; loss = 0.693; accuracy = 0.5; lossHistory = new Array(48).fill(0.69);
+      selectedNeuron = null; testPoint = null;
+      hideInspector();
+
+      for (let l = 0; l < ARCH.length; l++) {
+        acts.push(new Array(ARCH[l]).fill(0));
+        muted.push(new Array(ARCH[l]).fill(false));
+        if (l > 0) {
+          biases.push(new Array(ARCH[l]).fill(0).map(() => randn() * 0.12));
+          vBiases.push(new Array(ARCH[l]).fill(0));
+          // Slightly boosted Xavier init keeps all 7 tanh layers vividly active
+          const scale = Math.sqrt(2.35 / (ARCH[l - 1] + ARCH[l]));
+          const W = [], vW = [];
+          for (let j = 0; j < ARCH[l]; j++) {
+            const row = [], vRow = [];
+            for (let i = 0; i < ARCH[l - 1]; i++) { row.push(randn() * scale); vRow.push(0); }
+            W.push(row); vW.push(vRow);
+          }
+          weights.push(W); vWeights.push(vW);
+        } else {
+          biases.push([]); vBiases.push([]);
+        }
+      }
+      buildDataset(datasetType);
+      forward([0.32, -0.28]);
+      renderBoundary();
+      renderEcg();
+    }
+
+    function featurize(x, y) {
+      return [x, y, x*x*1.6 - 0.5, y*y*1.6 - 0.5, Math.sin(x * 3.1) * Math.sin(y * 3.1)];
+    }
+
+    function forward(xy) {
+      const f = featurize(xy[0], xy[1]);
+      for (let i = 0; i < ARCH[0]; i++) acts[0][i] = muted[0][i] ? 0 : f[i];
+      for (let l = 1; l < ARCH.length; l++) {
+        const W = weights[l - 1], b = biases[l];
+        for (let j = 0; j < ARCH[l]; j++) {
+          if (muted[l][j]) { acts[l][j] = 0; continue; }
+          let sum = b[j];
+          for (let i = 0; i < ARCH[l - 1]; i++) sum += W[j][i] * acts[l - 1][i];
+          acts[l][j] = Math.tanh(sum);
+        }
+      }
+      return acts[ARCH.length - 1];
+    }
+
+    function trainStep(lr = 0.022, mom = 0.55) {
+      let totalLoss = 0, correct = 0, batch = 16;
+      const L = ARCH.length - 1;
+      for (let s = 0; s < batch; s++) {
+        const pt = dataPoints[Math.floor(Math.random() * dataPoints.length)];
+        const out = forward([pt.x, pt.y]);
+        const target = pt.label === 1 ? [1, -1] : [-1, 1];
+        const e0 = out[0] - target[0], e1 = out[1] - target[1];
+        totalLoss += 0.25 * (e0*e0 + e1*e1);
+        if ((out[0] > out[1] ? 1 : 0) === pt.label) correct++;
+
+        const deltas = ARCH.map(n => new Array(n).fill(0));
+        for (let j = 0; j < ARCH[L]; j++) {
+          if (muted[L][j]) continue;
+          const a = acts[L][j];
+          deltas[L][j] = (a - target[j]) * (1 - a*a + 0.05);
+        }
+        for (let l = L - 1; l >= 1; l--) {
+          const Wn = weights[l];
+          for (let i = 0; i < ARCH[l]; i++) {
+            if (muted[l][i]) continue;
+            let sum = 0;
+            for (let j = 0; j < ARCH[l + 1]; j++) sum += Wn[j][i] * deltas[l + 1][j];
+            const a = acts[l][i];
+            // +0.06 leaky slope prevents vanishing gradients across 7 deep layers!
+            deltas[l][i] = sum * (1 - a*a + 0.06);
+          }
+        }
+        for (let l = 1; l < ARCH.length; l++) {
+          const W = weights[l - 1], vW = vWeights[l - 1], b = biases[l], vB = vBiases[l];
+          for (let j = 0; j < ARCH[l]; j++) {
+            if (muted[l][j]) continue;
+            const d = Math.max(-1.2, Math.min(1.2, deltas[l][j]));
+            vB[j] = mom * vB[j] - lr * d;
+            b[j] += vB[j];
+            for (let i = 0; i < ARCH[l - 1]; i++) {
+              vW[j][i] = mom * vW[j][i] - lr * d * acts[l - 1][i];
+              W[j][i] = (W[j][i] + vW[j][i]) * 0.9997;
+            }
+          }
+        }
+      }
+      epoch++;
+      loss = loss * 0.85 + (totalLoss / batch) * 0.15;
+      accuracy = accuracy * 0.85 + (correct / batch) * 0.15;
+      if (epoch % 3 === 0) {
+        lossHistory.push(loss);
+        if (lossHistory.length > 52) lossHistory.shift();
+      }
+    }
+
+    // =========================================================================
+    // 2. CANVAS, PALETTE & LAYOUT ENGINE
+    // =========================================================================
+    const canvas = document.getElementById('stage');
+    const ctx = canvas.getContext('2d');
+    const bCanvas = document.getElementById('boundaryCanvas');
+    const bCtx = bCanvas.getContext('2d');
+    const ecgCanvas = document.getElementById('ecgCanvas');
+    const ecgCtx = ecgCanvas.getContext('2d');
+
+    let W = 0, H = 0, dpr = 1, nodePositions = [], dcBoxes = [];
+
+    function getPalette() {
+      if (theme === 'medical') {
+        return {
+          pos: [8, 145, 178],       // Surgical Teal
+          neg: [225, 29, 102],      // Arterial Rose / Stain Pink
+          mid: [147, 51, 234],      // Histology Violet
+          posHex: '#0891b2',
+          negHex: '#e11d66',
+          backHex: '#d97706',
+          nodeBg: '#ffffff',
+          ring: 'rgba(15, 31, 48, 0.55)',
+          label: 'rgba(25, 55, 82, 0.72)',
+          blend: 'source-over',
+          dcCard: 'rgba(255, 255, 255, 0.92)',
+          dcCardSel: 'rgba(255, 245, 250, 0.98)',
+          dcText: '#0f1f30',
+          dcSub: '#475569'
+        };
+      }
+      return {
+        pos: [0, 240, 255],         // Electric Cyan
+        neg: [255, 42, 157],        // Wild Hot Pink
+        mid: [217, 70, 239],        // Neon Orchid Magenta
+        posHex: '#00f0ff',
+        negHex: '#ff2a9d',
+        backHex: '#ffb84d',
+        nodeBg: '#0c0618',
+        ring: 'rgba(255, 232, 248, 0.86)',
+        label: 'rgba(240, 195, 235, 0.65)',
+        blend: 'lighter',
+        dcCard: 'rgba(16, 10, 30, 0.9)',
+        dcCardSel: 'rgba(34, 14, 54, 0.96)',
+        dcText: '#fff2fb',
+        dcSub: '#b8a2cc'
+      };
+    }
+
+    function initAmbient() {
+      ambientDots = [];
+      for (let i = 0; i < 34; i++) {
+        ambientDots.push({
+          x: Math.random() * W, y: Math.random() * H,
+          vx: (Math.random() - 0.5) * 0.25, vy: -0.12 - Math.random() * 0.25,
+          r: 1 + Math.random() * 2.2, hue: i % 3
+        });
+      }
+    }
+
+    function computeNeuralLayout() {
+      nodePositions = [];
+      const mob = W < 720;
+      const padL = mob ? 22 : Math.min(110, W * 0.085);
+      const padR = mob ? 22 : Math.min(198, W * 0.165);
+      const padT = mob ? 114 : 94;
+      const padB = mob ? 146 : 138;
+      const uW = Math.max(220, W - padL - padR);
+      const uH = Math.max(220, H - padT - padB);
+
+      for (let l = 0; l < ARCH.length; l++) {
+        const n = ARCH[l];
+        const x = padL + (uW * l) / (ARCH.length - 1);
+        const col = [];
+        const stepY = uH / Math.max(n, 1);
+        const startY = padT + (uH - stepY * (n - 1)) * 0.5;
+        for (let i = 0; i < n; i++) {
+          // Slight cortical arch so the deep network feels organic & alive
+          const arch = Math.sin((l / (ARCH.length - 1)) * Math.PI) * (i - (n - 1) / 2) * 1.4;
+          col.push({ x, y: startY + i * stepY + arch, r: mob ? 6.2 : 8.5 });
+        }
+        nodePositions.push(col);
+      }
+    }
+
+    function computeDcLayout() {
+      dcBoxes = [];
+      const mob = W < 760;
+      if (!mob) {
+        const padX = Math.max(24, W * 0.045);
+        const topY = Math.max(108, H * 0.19);
+        const boxH = Math.min(315, Math.max(215, H - topY - 154));
+        const gap = Math.max(16, (W - padX * 2) * 0.024);
+        const totalW = W - padX * 2 - gap * 4;
+        const ratios = [0.18, 0.14, 0.30, 0.19, 0.19];
+        let cx = padX;
+        for (let i = 0; i < 5; i++) {
+          const bw = totalW * ratios[i];
+          dcBoxes.push({ idx: i, x: cx, y: topY, w: bw, h: boxH, cx: cx + bw/2, cy: topY + boxH/2 });
+          cx += bw + gap;
+        }
+      } else {
+        const padX = 12, gap = 9, topY = 104, botPad = 140;
+        const availH = Math.max(300, H - topY - botPad);
+        const r1H = availH * 0.25, r2H = availH * 0.42, r3H = availH * 0.27;
+        const halfW = (W - padX * 2 - gap) / 2, fullW = W - padX * 2;
+        dcBoxes = [
+          { idx: 0, x: padX, y: topY, w: halfW, h: r1H },
+          { idx: 1, x: padX + halfW + gap, y: topY, w: halfW, h: r1H },
+          { idx: 2, x: padX, y: topY + r1H + gap, w: fullW, h: r2H },
+          { idx: 3, x: padX, y: topY + r1H + r2H + gap * 2, w: halfW, h: r3H },
+          { idx: 4, x: padX + halfW + gap, y: topY + r1H + r2H + gap * 2, w: halfW, h: r3H }
+        ];
+        dcBoxes.forEach(b => { b.cx = b.x + b.w/2; b.cy = b.y + b.h/2; });
+      }
+    }
+
+    function resize() {
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      W = window.innerWidth; H = window.innerHeight;
+      canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      computeNeuralLayout();
+      computeDcLayout();
+      initAmbient();
+    }
+
+    // =========================================================================
+    // 3. NEURAL RENDERER (Tractography Bundles + Comet Sparks + Medical Reticle)
+    // =========================================================================
+    function spawnNeuralPulses(dir = 1) {
+      const pal = getPalette();
+      const count = dir === 1 ? 26 : 32;
+      for (let k = 0; k < count; k++) {
+        const l = dir === 1
+          ? Math.floor(Math.random() * (ARCH.length - 1))
+          : 1 + Math.floor(Math.random() * (ARCH.length - 1));
+        const fromL = l, toL = l + dir;
+        const fromI = Math.floor(Math.random() * ARCH[fromL]);
+        const toI = Math.floor(Math.random() * ARCH[toL]);
+        const w = dir === 1 ? weights[fromL][toI][fromI] : weights[toL][fromI][toI];
+        pulses.push({
+          fromL, fromI, toL, toI, t: -Math.random() * 0.5,
+          speed: 0.018 + Math.random() * 0.015, dir,
+          color: dir === -1 ? pal.backHex : (w >= 0 ? pal.posHex : pal.negHex)
+        });
+      }
+    }
+
+    function renderBoundary() {
+      const bw = bCanvas.width, bh = bCanvas.height, res = 28;
+      const cw = bw / res, ch = bh / res;
+      const pal = getPalette();
+      const saved = acts.map(r => r.slice());
+
+      for (let gy = 0; gy < res; gy++) {
+        for (let gx = 0; gx < res; gx++) {
+          const x = (gx / (res - 1)) * 2 - 1, y = (gy / (res - 1)) * 2 - 1;
+          const out = forward([x, y]), sc = (out[0] - out[1]) * 0.5;
+          const rgb = sc >= 0 ? pal.pos : pal.neg;
+          const a = Math.min(theme === 'medical' ? 0.55 : 0.85, 0.12 + Math.abs(sc) * (theme === 'medical' ? 0.45 : 0.72));
+          bCtx.fillStyle = `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${a.toFixed(2)})`;
+          bCtx.fillRect(gx * cw, gy * ch, cw + 0.6, ch + 0.6);
+        }
+      }
+      for (const pt of dataPoints) {
+        const px = (pt.x + 1) * 0.5 * bw, py = (pt.y + 1) * 0.5 * bh;
+        bCtx.beginPath(); bCtx.arc(px, py, 2.2, 0, Math.PI * 2);
+        bCtx.fillStyle = pt.label === 1 ? (theme === 'medical' ? '#0e7490' : '#a8ffff') : (theme === 'medical' ? '#be123c' : '#ff85c8');
+        bCtx.fill();
+        bCtx.strokeStyle = theme === 'medical' ? '#ffffff' : 'rgba(8,4,18,0.85)';
+        bCtx.lineWidth = 0.8; bCtx.stroke();
+      }
+      if (testPoint) {
+        const px = (testPoint.x + 1) * 0.5 * bw, py = (testPoint.y + 1) * 0.5 * bh;
+        bCtx.beginPath(); bCtx.arc(px, py, 5, 0, Math.PI * 2);
+        bCtx.strokeStyle = theme === 'medical' ? '#0f1f30' : '#ffffff';
+        bCtx.lineWidth = 2; bCtx.stroke();
+      }
+      acts = saved;
+      document.getElementById('accLabel').textContent = Math.round(accuracy * 100) + '%';
+    }
+
+    function renderEcg() {
+      const ew = ecgCanvas.width, eh = ecgCanvas.height;
+      const pal = getPalette();
+      ecgCtx.clearRect(0, 0, ew, eh);
+      if (lossHistory.length < 2) return;
+      ecgCtx.beginPath();
+      for (let i = 0; i < lossHistory.length; i++) {
+        const x = (i / (lossHistory.length - 1)) * ew;
+        // Invert loss so accuracy/health climbs cleanly upward like a vitals trace
+        const norm = Math.max(0.08, Math.min(0.92, 1 - lossHistory[i] * 0.95));
+        const y = eh - norm * (eh - 6) - 3;
+        if (i === 0) ecgCtx.moveTo(x, y); else ecgCtx.lineTo(x, y);
+      }
+      ecgCtx.strokeStyle = pal.negHex;
+      ecgCtx.lineWidth = 1.6;
+      ecgCtx.stroke();
+    }
+
+    function drawAmbient(time) {
+      const pal = getPalette();
+      // Subtle Clinical Reticle Rings in Bio-Medical Mode
+      if (theme === 'medical' && mode === 'neural') {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(8, 145, 178, 0.08)';
+        ctx.lineWidth = 1;
+        const cx = W * 0.48, cy = H * 0.5;
+        for (let r = 130; r <= 420; r += 95) {
+          ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
+        }
+        ctx.restore();
+      }
+      for (const d of ambientDots) {
+        d.x += d.vx; d.y += d.vy;
+        if (d.y < -10) { d.y = H + 10; d.x = Math.random() * W; }
+        if (d.x < -10) d.x = W + 10; if (d.x > W + 10) d.x = -10;
+        const rgb = d.hue === 0 ? pal.neg : (d.hue === 1 ? pal.pos : pal.mid);
+        ctx.beginPath(); ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${theme === 'medical' ? 0.16 : 0.22})`;
+        ctx.fill();
+      }
+    }
+
+    function getBezierPts(l, i, j, time) {
+      const p1 = nodePositions[l][i], p2 = nodePositions[l + 1][j];
+      const dx = p2.x - p1.x;
+      // Harmonic tractography fiber bundling — creates lush woven pink/cyan ribbons!
+      const bundle = Math.sin((i * 0.9 + j * 0.75 + l * 1.4) + time * 0.00055) * 18;
+      return {
+        x0: p1.x, y0: p1.y,
+        c1x: p1.x + dx * 0.48, c1y: p1.y + bundle,
+        c2x: p2.x - dx * 0.48, c2y: p2.y - bundle,
+        x1: p2.x, y1: p2.y
+      };
+    }
+
+    function evalBezier(b, t) {
+      const u = 1 - t;
+      return {
+        x: u*u*u*b.x0 + 3*u*u*t*b.c1x + 3*u*t*t*b.c2x + t*t*t*b.x1,
+        y: u*u*u*b.y0 + 3*u*u*t*b.c1y + 3*u*t*t*b.c2y + t*t*t*b.y1
+      };
+    }
+
+    function drawNeuralView(time) {
+      const pal = getPalette();
+      const layerLabels = theme === 'medical' ? MED_LAYERS : TECH_LAYERS;
+      const inputLabels = theme === 'medical' ? INPUT_MED : INPUT_TECH;
+
+      // Column Headers
+      ctx.font = '700 9.5px "JetBrains Mono", monospace';
+      ctx.textAlign = 'center';
+      for (let l = 0; l < ARCH.length; l++) {
+        const col = nodePositions[l];
+        if (!col || !col.length) continue;
+        ctx.fillStyle = (selectedNeuron && selectedNeuron.l === l) ? pal.negHex : pal.label;
+        ctx.fillText(layerLabels[l].toUpperCase(), col[0].x, Math.max(74, col[0].y - 22));
+      }
+
+      // 1. Woven 528 Curved Synapses (with additive prism blend in Neon mode!)
+      ctx.save();
+      ctx.globalCompositeOperation = pal.blend;
+      for (let l = 0; l < ARCH.length - 1; l++) {
+        const Wm = weights[l];
+        for (let j = 0; j < ARCH[l + 1]; j++) {
+          for (let i = 0; i < ARCH[l]; i++) {
+            const w = Wm[j][i], absW = Math.min(2.2, Math.abs(w));
+            if (absW < 0.06 && !selectedNeuron) continue;
+
+            const conn = selectedNeuron && ((selectedNeuron.l === l && selectedNeuron.i === i) || (selectedNeuron.l === l + 1 && selectedNeuron.i === j));
+            const isM = muted[l][i] || muted[l + 1][j];
+
+            let alpha = Math.min(theme === 'medical' ? 0.42 : 0.48, 0.045 + absW * 0.19);
+            let width = 0.45 + absW * 0.78;
+            if (selectedNeuron) {
+              if (conn) { alpha = Math.min(0.95, 0.42 + absW * 0.42); width = 1.2 + absW * 1.2; }
+              else alpha *= 0.11;
+            }
+            if (isM) alpha *= 0.12;
+
+            const bz = getBezierPts(l, i, j, time);
+            // Rich 3-tone wild pink / orchid / cyan coloring based on weight sign & layer depth
+            let rgb;
+            if (w < 0) rgb = pal.neg;
+            else rgb = ((l + i + j) % 3 === 0) ? pal.mid : pal.pos;
+
+            ctx.beginPath();
+            ctx.moveTo(bz.x0, bz.y0);
+            ctx.bezierCurveTo(bz.c1x, bz.c1y, bz.c2x, bz.c2y, bz.x1, bz.y1);
+            ctx.strokeStyle = `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${alpha.toFixed(3)})`;
+            ctx.lineWidth = width;
+            ctx.stroke();
+          }
+        }
+      }
+      ctx.restore();
+
+      // 2. Glowing Comet-Tail Signal Pulses
+      for (let k = pulses.length - 1; k >= 0; k--) {
+        const p = pulses[k]; p.t += p.speed;
+        if (p.t >= 1) { pulses.splice(k, 1); continue; }
+        if (p.t < 0) continue;
+
+        const baseL = p.dir === 1 ? p.fromL : p.toL;
+        const iIdx = p.dir === 1 ? p.fromI : p.toI;
+        const jIdx = p.dir === 1 ? p.toI : p.fromI;
+        const bz = getBezierPts(baseL, iIdx, jIdx, time);
+        const tHead = p.dir === 1 ? p.t : (1 - p.t);
+        const tTail = p.dir === 1 ? Math.max(0, p.t - 0.12) : Math.min(1, 1 - p.t + 0.12);
+
+        const head = evalBezier(bz, tHead);
+        const tail = evalBezier(bz, tTail);
+
+        // Glowing comet tail streak
+        const grad = ctx.createLinearGradient(tail.x, tail.y, head.x, head.y);
+        grad.addColorStop(0, 'rgba(255,255,255,0)');
+        grad.addColorStop(1, p.color);
+        ctx.beginPath();
+        ctx.moveTo(tail.x, tail.y);
+        ctx.lineTo(head.x, head.y);
+        ctx.strokeStyle = grad;
+        ctx.lineWidth = p.dir === -1 ? 3.2 : 2.6;
+        ctx.lineCap = 'round';
+        ctx.stroke();
+
+        // Bright comet head
+        ctx.beginPath();
+        ctx.arc(head.x, head.y, p.dir === -1 ? 3 : 2.6, 0, Math.PI * 2);
+        ctx.fillStyle = theme === 'medical' ? p.color : '#ffffff';
+        ctx.shadowColor = p.color; ctx.shadowBlur = theme === 'medical' ? 6 : 14;
+        ctx.fill();
+        ctx.shadowBlur = 0;
+      }
+
+      // 3. Multi-Ring Glowing Neurons
+      for (let l = 0; l < ARCH.length; l++) {
+        for (let i = 0; i < ARCH[l]; i++) {
+          const pos = nodePositions[l][i], val = acts[l][i], isM = muted[l][i];
+          const isSel = selectedNeuron && selectedNeuron.l === l && selectedNeuron.i === i;
+          const isHov = hoverNeuron && hoverNeuron.l === l && hoverNeuron.i === i;
+          const color = isM ? '#64748b' : (val >= 0 ? pal.posHex : pal.negHex);
+
+          if (!isM) {
+            const rad = pos.r * (2.5 + Math.abs(val) * 0.9);
+            const rgb = val >= 0 ? pal.pos : pal.neg;
+            const g = ctx.createRadialGradient(pos.x, pos.y, pos.r * 0.2, pos.x, pos.y, rad);
+            g.addColorStop(0, `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${theme === 'medical' ? 0.24 : 0.45})`);
+            g.addColorStop(1, 'rgba(0,0,0,0)');
+            ctx.fillStyle = g;
+            ctx.beginPath(); ctx.arc(pos.x, pos.y, rad, 0, Math.PI * 2); ctx.fill();
+          }
+
+          const r = pos.r + (isSel ? 2.8 : isHov ? 1.5 : 0);
+          ctx.beginPath(); ctx.arc(pos.x, pos.y, r, 0, Math.PI * 2);
+          ctx.fillStyle = pal.nodeBg; ctx.fill();
+
+          const coreR = isM ? 2 : Math.max(3, r * (0.45 + Math.abs(val) * 0.36));
+          ctx.beginPath(); ctx.arc(pos.x, pos.y, coreR, 0, Math.PI * 2);
+          ctx.fillStyle = color; ctx.fill();
+
+          ctx.beginPath(); ctx.arc(pos.x, pos.y, r, 0, Math.PI * 2);
+          ctx.lineWidth = isSel ? 2.4 : 1.4;
+          ctx.strokeStyle = isSel ? pal.negHex : (isM ? '#94a3b8' : pal.ring);
+          ctx.stroke();
+
+          if (l === 0 && W >= 580) {
+            ctx.font = '600 9.5px "JetBrains Mono", monospace';
+            ctx.textAlign = 'right'; ctx.fillStyle = pal.label;
+            ctx.fillText(inputLabels[i], pos.x - r - 7, pos.y + 3);
+          } else if (l === ARCH.length - 1 && W >= 580) {
+            const outLbl = theme === 'medical' ? (i === 0 ? 'Healthy' : 'Anomaly') : (i === 0 ? 'Class A' : 'Class B');
+            ctx.font = '700 10px "JetBrains Mono", monospace';
+            ctx.textAlign = 'left'; ctx.fillStyle = i === 0 ? pal.posHex : pal.negHex;
+            ctx.fillText(`${outLbl} ${Math.max(0, (val + 1) * 50).toFixed(0)}%`, pos.x + r + 8, pos.y + 3);
+          }
+        }
+      }
+    }
+
+    // =========================================================================
+    // 4. DATA CENTER / CLINICAL COMPUTE SUITE MODE
+    // =========================================================================
+    const PROMPTS = [
+      {
+        text: 'Explain consciousness',
+        tokens: ['Explain', ' con', 'scious', 'ness'],
+        ids: [41203, 390, 29418, 2134],
+        probs: [['Awareness', 0.64], ['Patterns', 0.21], ['Subjective', 0.10], ['Mystery', 0.05]],
+        output: 'Awareness emerging from billions of interconnected signals firing together.'
+      },
+      {
+        text: 'Scan MRI Tissue Sample',
+        tokens: ['MRI_ROI', ' cortex', ' density', ' margin'],
+        ids: [8841, 1204, 6502, 3190],
+        probs: [['Benign (96%)', 0.84], ['Inflamed', 0.10], ['Artifact', 0.04], ['Review', 0.02]],
+        output: 'Benign cellular structure — smooth membrane boundary matched (96.2%).'
+      },
+      {
+        text: 'Write a neon haiku',
+        tokens: ['Write', ' a', ' neon', ' hai', 'ku'],
+        ids: [8144, 264, 34912, 57188, 7253],
+        probs: [['Electric', 0.58], ['Midnight', 0.24], ['Velvet', 0.13], ['Ocean', 0.05]],
+        output: 'Electric orchid / silicon dreams wake at night / light becomes a thought.'
+      }
+    ];
+
+    const DC_INFO_TECH = [
+      { tag: 'STAGE 1 • TOKENIZER', title: 'Text → Numeric Tokens', body: 'AI cannot read raw words. A Tokenizer splits your prompt into sub-word chunks and turns each into a coordinate number so the neural layers can run math on it.' },
+      { tag: 'STAGE 2 • OPTICAL FABRIC', title: '400 Gbps Fiber Switch', body: 'Giant AI models are too huge for one chip. Laser fiber-optic cables split your data across multiple server racks simultaneously at near-light speed.' },
+      { tag: 'STAGE 3 • PARALLEL COMPUTE', title: '8× H100 GPU Tensor Cluster', body: 'This is where the 7+ hidden layers physically execute! Thousands of parallel cores multiply your numbers against billions of learned weights while liquid cooling carries away heat.' },
+      { tag: 'STAGE 4 • SOFTMAX HEAD', title: 'Next-Token Probability Odds', body: 'After traveling through every hidden layer, the model scores every possible next word or diagnosis as a percentage and selects the strongest match.' },
+      { tag: 'STAGE 5 • STREAMED OUTPUT', title: 'Human-Readable Response', body: 'The winning number is decoded back into plain language and streamed to your screen — repeating the whole physical cycle 100+ times per second.' }
+    ];
+
+    const DC_INFO_MED = [
+      { tag: 'STEP 1 • BIOMARKER ENCODER', title: 'Translating Observations Into Signals', body: 'Just like sensory nerves turn touch or light into electrical pulses, the encoder translates medical scans, symptoms, or text into clean numerical biomarkers.' },
+      { tag: 'STEP 2 • HOSPITAL OPTICAL BUS', title: 'High-Speed Diagnostic Routing', body: 'Encrypted fiber-optic pathways distribute the encoded sample across isolated clinical compute nodes so complex analysis completes in milliseconds.' },
+      { tag: 'STEP 3 • CORTICAL COMPUTE CORE', title: 'Parallel Pattern Recognition', body: 'Like millions of specialized brain cells firing in unison, parallel processors compare the sample against patterns learned from thousands of verified cases.' },
+      { tag: 'STEP 4 • DIAGNOSTIC ODDS', title: 'Weighing Clinical Confidence', body: 'Rather than guessing blindly, the system ranks every possible conclusion by statistical confidence so a human clinician can review the top probabilities.' },
+      { tag: 'STEP 5 • CLINICAL SUMMARY', title: 'Plain-Language Finding', body: 'The highest-confidence finding is translated back into a clear, readable report ready for human review.' }
+    ];
+
+    let dcPromptIdx = 0, dcPaused = false, dcStageSelected = null, dcHoverStage = null;
+    let dcPackets = [], dcStreamChars = 0, dcGpuLoad = new Array(24).fill(0.2), dcProgress = 0;
+
+    function triggerPromptFlow() {
+      const pal = getPalette();
+      dcProgress = 0; dcStreamChars = 0; dcPackets = [];
+      for (let i = 0; i < 28; i++) {
+        dcPackets.push({
+          seg: Math.floor(i / 7),
+          t: -(i % 7) * 0.14 - Math.floor(i / 7) * 0.52,
+          speed: 0.015 + Math.random() * 0.008,
+          lane: (Math.random() - 0.5) * 34,
+          color: i % 3 === 0 ? pal.negHex : (i % 3 === 1 ? pal.posHex : '#d946ef')
+        });
+      }
+    }
+
+    function roundRect(x, y, w, h, r) {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r);
+      ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r);
+      ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+    }
+
+    function drawDataCenterView(time) {
+      const pal = getPalette();
+      const pr = PROMPTS[dcPromptIdx];
+      if (!dcPaused) {
+        dcProgress = Math.min(1, dcProgress + 0.0048);
+        if (dcProgress > 0.62) dcStreamChars = Math.min(pr.output.length, dcStreamChars + 0.58);
+        for (let i = 0; i < dcGpuLoad.length; i++) {
+          const target = (dcProgress > 0.18 && dcProgress < 0.86) ? (0.35 + Math.random() * 0.65) : 0.18;
+          dcGpuLoad[i] += (target - dcGpuLoad[i]) * 0.12;
+        }
+        if (Math.random() < 0.06) {
+          document.getElementById('mTps').textContent = Math.round(140 + Math.random() * 32);
+          document.getElementById('mTemp').textContent = Math.round(58 + dcProgress * 12) + '°C';
+        }
+      }
+
+      // Optical Fiber Ribbons connecting Stages 0->4
+      for (let s = 0; s < 4; s++) {
+        const a = dcBoxes[s], b = dcBoxes[s + 1];
+        if (!a || !b) continue;
+        for (let strand = -1; strand <= 1; strand++) {
+          ctx.beginPath();
+          const mx = (a.cx + b.cx) * 0.5, my = (a.cy + b.cy) * 0.5 + strand * 18;
+          ctx.moveTo(a.cx, a.cy + strand * 10);
+          ctx.quadraticCurveTo(mx, my, b.cx, b.cy + strand * 10);
+          const rgb = strand === 0 ? pal.neg : pal.pos;
+          ctx.strokeStyle = `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${strand === 0 ? 0.34 : 0.2})`;
+          ctx.lineWidth = strand === 0 ? 2 : 1.1;
+          ctx.stroke();
+        }
+      }
+
+      // Flowing Optical Packets
+      for (const p of dcPackets) {
+        if (!dcPaused) p.t += p.speed;
+        if (p.t >= 1) p.t = -Math.random() * 0.25;
+        if (p.t < 0) continue;
+        const a = dcBoxes[p.seg], b = dcBoxes[p.seg + 1];
+        if (!a || !b) continue;
+        const mx = (a.cx + b.cx) * 0.5, my = (a.cy + b.cy) * 0.5 + p.lane;
+        const t = p.t, u = 1 - t;
+        const px = u*u*a.cx + 2*u*t*mx + t*t*b.cx, py = u*u*a.cy + 2*u*t*my + t*t*b.cy;
+        ctx.beginPath(); ctx.arc(px, py, 3.2, 0, Math.PI * 2);
+        ctx.fillStyle = p.color; ctx.shadowColor = p.color; ctx.shadowBlur = theme === 'medical' ? 5 : 12;
+        ctx.fill(); ctx.shadowBlur = 0;
+      }
+
+      const titles = theme === 'medical'
+        ? ['1. BIOMARKER ENCODER', '2. OPTICAL BUS', '3. CORTICAL COMPUTE CORE', '4. DIAGNOSTIC ODDS', '5. CLINICAL REPORT']
+        : ['1. TOKENIZER', '2. FIBER SWITCH', '3. GPU CLUSTER (8× H100)', '4. PROBABILITY SAMPLER', '5. STREAMED OUTPUT'];
+
+      for (let i = 0; i < dcBoxes.length; i++) {
+        const b = dcBoxes[i], isSel = dcStageSelected === i, isHov = dcHoverStage === i;
+        roundRect(b.x, b.y, b.w, b.h, 16);
+        ctx.fillStyle = isSel ? pal.dcCardSel : pal.dcCard;
+        ctx.fill();
+        ctx.lineWidth = isSel ? 2.2 : (isHov ? 1.8 : 1.2);
+        ctx.strokeStyle = isSel ? pal.negHex : (isHov ? pal.posHex : (theme === 'medical' ? 'rgba(15,118,148,0.22)' : 'rgba(255,110,205,0.26)'));
+        ctx.stroke();
+
+        ctx.font = '700 9.5px "JetBrains Mono", monospace';
+        ctx.textAlign = 'left'; ctx.fillStyle = isSel ? pal.negHex : pal.posHex;
+        ctx.fillText(titles[i], b.x + 12, b.y + 20);
+
+        const ix = b.x + 12, iy = b.y + 34, iw = b.w - 24, ih = b.h - 46;
+
+        if (i === 0) {
+          ctx.font = '600 11px "Plus Jakarta Sans", sans-serif';
+          ctx.fillStyle = pal.dcText; ctx.fillText('"' + pr.text + '"', ix, iy + 8);
+          let ty = iy + 26;
+          pr.tokens.forEach((tok, idx) => {
+            if (ty + 20 > b.y + b.h - 6) return;
+            roundRect(ix, ty, iw, 20, 6);
+            const rgb = idx % 2 === 0 ? pal.neg : pal.pos;
+            ctx.fillStyle = `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${theme === 'medical' ? 0.13 : 0.2})`;
+            ctx.fill();
+            ctx.font = '600 10px "JetBrains Mono", monospace';
+            ctx.fillStyle = pal.dcText; ctx.fillText(tok, ix + 6, ty + 13);
+            ctx.textAlign = 'right'; ctx.fillStyle = idx % 2 === 0 ? pal.negHex : pal.posHex;
+            ctx.fillText('#' + pr.ids[idx], ix + iw - 6, ty + 13);
+            ctx.textAlign = 'left'; ty += 25;
+          });
+        } else if (i === 1) {
+          const cols = 3, rows = Math.max(2, Math.floor(ih / 28));
+          const cw = (iw - (cols - 1) * 6) / cols, ch = Math.min(20, (ih - (rows - 1) * 6) / rows);
+          for (let r = 0; r < rows; r++) {
+            for (let c = 0; c < cols; c++) {
+              const blink = Math.sin(time * 0.008 + r * 2.1 + c * 1.4) > 0;
+              roundRect(ix + c * (cw + 6), iy + r * (ch + 6), cw, ch, 4);
+              const rgb = blink ? pal.neg : pal.pos;
+              ctx.fillStyle = `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${blink ? 0.45 : 0.16})`;
+              ctx.fill();
+              ctx.strokeStyle = blink ? pal.negHex : 'rgba(140,170,200,0.2)';
+              ctx.lineWidth = 1; ctx.stroke();
+            }
+          }
+          ctx.font = '600 9px "JetBrains Mono", monospace'; ctx.fillStyle = pal.dcSub;
+          ctx.fillText(theme === 'medical' ? 'Encrypted Optical Link' : '400 Gbps NVLink', ix, b.y + b.h - 10);
+        } else if (i === 2) {
+          const cols = 6, rows = 4, gap = 6;
+          const cw = (iw - gap * (cols - 1)) / cols, ch = Math.max(16, (ih - 26 - gap * (rows - 1)) / rows);
+          for (let r = 0; r < rows; r++) {
+            for (let c = 0; c < cols; c++) {
+              const load = dcGpuLoad[r * cols + c];
+              const gx = ix + c * (cw + gap), gy = iy + r * (ch + gap);
+              roundRect(gx, gy, cw, ch, 5);
+              const rgb = load > 0.58 ? pal.neg : pal.pos;
+              ctx.fillStyle = `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${(0.14 + load * 0.65).toFixed(2)})`;
+              ctx.fill();
+              ctx.strokeStyle = `rgba(${rgb[0]},${rgb[1]},${rgb[2]},0.55)`;
+              ctx.lineWidth = 1; ctx.stroke();
+            }
+          }
+          const by = b.y + b.h - 18;
+          roundRect(ix, by, iw, 8, 4);
+          ctx.fillStyle = theme === 'medical' ? 'rgba(15,31,48,0.08)' : 'rgba(255,255,255,0.08)'; ctx.fill();
+          roundRect(ix, by, iw * (0.5 + 0.35 * Math.sin(time * 0.002 + 1) * 0.5 + 0.15), 8, 4);
+          const lg = ctx.createLinearGradient(ix, 0, ix + iw, 0);
+          lg.addColorStop(0, pal.posHex); lg.addColorStop(1, pal.negHex);
+          ctx.fillStyle = lg; ctx.fill();
+          ctx.font = '600 9px "JetBrains Mono", monospace'; ctx.fillStyle = pal.dcSub;
+          ctx.fillText(theme === 'medical' ? 'PARALLEL NEURAL MATCHING • COOLED' : 'HBM3 VRAM • TENSOR MULTIPLY • LIQUID COOLED', ix, by - 4);
+        } else if (i === 3) {
+          let by = iy + 6;
+          pr.probs.forEach(([word, pct], idx) => {
+            if (by + 24 > b.y + b.h - 4) return;
+            ctx.font = '600 10px "JetBrains Mono", monospace';
+            ctx.fillStyle = idx === 0 ? pal.dcText : pal.dcSub;
+            ctx.fillText(word, ix, by + 9);
+            ctx.textAlign = 'right'; ctx.fillStyle = idx === 0 ? pal.negHex : pal.posHex;
+            ctx.fillText(Math.round(pct * 100) + '%', ix + iw, by + 9);
+            ctx.textAlign = 'left';
+            roundRect(ix, by + 13, iw, 6, 3);
+            ctx.fillStyle = theme === 'medical' ? 'rgba(15,31,48,0.08)' : 'rgba(255,255,255,0.08)'; ctx.fill();
+            roundRect(ix, by + 13, iw * pct * Math.min(1, dcProgress * 1.5), 6, 3);
+            ctx.fillStyle = idx === 0 ? pal.negHex : pal.posHex; ctx.fill();
+            by += 30;
+          });
+        } else if (i === 4) {
+          const shown = pr.output.slice(0, Math.floor(dcStreamChars));
+          ctx.font = '500 11.5px "Plus Jakarta Sans", sans-serif';
+          ctx.fillStyle = pal.dcText;
+          wrapText(ctx, shown + (Math.floor(time / 450) % 2 ? ' ▮' : ''), ix, iy + 14, iw, 17);
+        }
+      }
+    }
+
+    function wrapText(c, text, x, y, maxW, lh) {
+      const words = text.split(' '); let line = '';
+      for (const w of words) {
+        const test = line + w + ' ';
+        if (c.measureText(test).width > maxW && line) { c.fillText(line, x, y); line = w + ' '; y += lh; }
+        else line = test;
+      }
+      c.fillText(line, x, y);
+    }
+
+    // =========================================================================
+    // 5. INSPECTOR, THEME SWITCHING & PLAIN-ENGLISH WALKTHROUGHS
+    // =========================================================================
+    const inspEl = document.getElementById('inspector');
+    const inspTag = document.getElementById('inspTag');
+    const inspTitle = document.getElementById('inspTitle');
+    const inspBody = document.getElementById('inspBody');
+    const inspStats = document.getElementById('inspStats');
+    const inspActions = document.getElementById('inspActions');
+
+    function hideInspector() {
+      inspEl.classList.add('hidden');
+      document.querySelectorAll('.lesson-pill').forEach(p => p.classList.remove('active'));
+    }
+
+    function showNeuronInspector(l, i) {
+      selectedNeuron = { l, i };
+      const pal = getPalette();
+      const val = acts[l][i], isM = muted[l][i], bias = l > 0 ? biases[l][i] : 0;
+      const layerNames = theme === 'medical' ? MED_LAYERS : TECH_LAYERS;
+      const inNames = theme === 'medical' ? INPUT_MED : INPUT_TECH;
+      inspTag.textContent = layerNames[l];
+      inspTitle.textContent = l === 0 ? `Input: ${inNames[i]}` : (l === ARCH.length - 1 ? `Decision Node ${i + 1}` : `Node L${l}-${i + 1}`);
+
+      inspBody.textContent = theme === 'medical'
+        ? (l === 0
+            ? 'Like sensory receptors in the eye or skin, this node reads raw measurable cues (position, symmetry, or marker intensity) and passes them deeper into the cortex.'
+            : (l === ARCH.length - 1
+              ? 'This final diagnostic node weighs evidence from all 5 hidden cortical layers to estimate whether a sample belongs to the Healthy or Anomaly group.'
+              : 'Think of this as a specialist brain cell. It listens to dozens of upstream signals, strengthens helpful clues (teal), suppresses noise (rose-pink), and fires only when its specific micro-pattern appears.'))
+        : (l === 0
+            ? 'Input neurons receive raw numbers (coordinates, pixels, or token values) and broadcast them into the first hidden layer.'
+            : (l === ARCH.length - 1
+              ? 'Output neurons combine all 5 deep hidden layers into a final prediction confidence score.'
+              : 'Each hidden neuron multiplies every incoming signal by a learned weight, adds its bias, and fires along curved magenta/cyan pathways. Try muting it to see how the brain compensates!'));
+
+      inspStats.innerHTML = `
+        <div class="stat-box"><span class="k">${theme === 'medical' ? 'Firing Signal' : 'Activation'}</span><span class="v" style="color:${val >= 0 ? pal.posHex : pal.negHex}">${val.toFixed(3)}</span></div>
+        <div class="stat-box"><span class="k">${l > 0 ? (theme === 'medical' ? 'Threshold' : 'Bias') : 'Status'}</span><span class="v">${l > 0 ? bias.toFixed(3) : 'ACTIVE'}</span></div>
+      `;
+      inspActions.innerHTML = `<button class="mini-btn" id="btnToggleMute">${isM ? 'Restore This Node' : (theme === 'medical' ? 'Silence Node (Lesion Test)' : 'Mute Neuron (Ablation)')}</button>`;
+      document.getElementById('btnToggleMute').onclick = () => {
+        muted[l][i] = !muted[l][i];
+        forward(testPoint ? [testPoint.x, testPoint.y] : [0.32, -0.28]);
+        renderBoundary();
+        showNeuronInspector(l, i);
+      };
+      inspEl.classList.remove('hidden');
+    }
+
+    function getLessons() {
+      if (theme === 'medical') {
+        return [
+          { tag: '1 • SENSORY RECEPTORS', title: 'How AI "Sees" a Sample', body: 'Just like human eyes turn light into nerve impulses, the first column converts real-world measurements (cell shape, coordinates, or markers) into signals.', l: 0, i: 1 },
+          { tag: '2 • SYNAPTIC PLASTICITY', title: 'Pathways Grow Stronger or Weaker', body: 'Every curved fiber is a synapse. Rose-pink fibers inhibit a signal while surgical-teal fibers amplify it. Learning literally means thickening the right pathways over time.', l: 1, i: 4 },
+          { tag: '3 • FIVE CORTICAL LAYERS', title: 'From Simple Edges to Full Concepts', body: 'Early layers detect simple edges; middle layers combine edges into curves and membranes; deep layers recognize whole structures — just like the visual cortex in a human brain.', l: 3, i: 5 },
+          { tag: '4 • FEEDBACK & CORRECTION', title: 'How the Model Learns From Error', body: 'Whenever the model misclassifies a sample, an amber correction wave sweeps backward from right to left, nudging hundreds of synapses so diagnostic error drops on the next scan.', l: 4, i: 4, backprop: true },
+          { tag: '5 • CLINICAL CONFIDENCE', title: 'Watching Accuracy Climb Live', body: 'Watch the Pattern Map and live waveform on the right! Starting from pure 50% guesswork, the 7-layer cortex shapes a clean boundary around Healthy vs. Anomaly regions.', l: 6, i: 0 }
+        ];
+      }
+      return [
+        { tag: '1 • INPUT LAYER', title: 'Turning Reality Into Numbers', body: 'Every AI starts by converting images, words, or coordinates into numbers at the far left. Tap the Pattern Map on the right to push a live test point through all 7 layers!', l: 0, i: 1 },
+        { tag: '2 • 528 WEIGHTED SYNAPSES', title: 'Where AI Knowledge Lives', body: 'Those glowing hot-pink, orchid, and cyan ribbons are Weights. Positive weights boost a signal; negative weights block it. An AI brain is just millions of these tuned numbers.', l: 1, i: 4 },
+        { tag: '3 • 5 DEEP HIDDEN LAYERS', title: 'Why Depth Creates Intelligence', body: 'No human programs these middle layers! Hidden Layer 1 spots lines, Layers 2–3 bend them into curves, and Layers 4–5 assemble complex abstract patterns automatically.', l: 3, i: 5 },
+        { tag: '4 • BACKPROPAGATION', title: 'Learning From Every Mistake', body: 'When a guess is wrong, an amber error wave flows BACKWARD right-to-left across all 7 layers, nudging every weight so the Loss drops on the next pass.', l: 4, i: 4, backprop: true },
+        { tag: '5 • OUTPUT PREDICTION', title: 'Final Classification', body: 'At the far right, the Output Layer votes on the final answer. Switch between Ring, Clusters, and Spiral to watch the 7-layer brain re-wire itself in real time!', l: 6, i: 0 }
+      ];
+    }
+
+    function selectLessonPill(idx) {
+      document.querySelectorAll('#neuralLessons .lesson-pill').forEach((p, k) => p.classList.toggle('active', k === idx));
+      const L = getLessons()[idx];
+      selectedNeuron = { l: L.l, i: L.i };
+      inspTag.textContent = L.tag; inspTitle.textContent = L.title; inspBody.textContent = L.body;
+      inspStats.innerHTML = '';
+      inspActions.innerHTML = idx < 4
+        ? `<button class="mini-btn" id="btnNextLesson">Next Step →</button>`
+        : `<button class="mini-btn" id="btnSwitchToDc">${theme === 'medical' ? 'Tour Clinical Compute →' : 'Tour Data Center →'}</button>`;
+      spawnNeuralPulses(L.backprop ? -1 : 1);
+      if (idx < 4) document.getElementById('btnNextLesson').onclick = () => selectLessonPill(idx + 1);
+      else document.getElementById('btnSwitchToDc').onclick = () => setMode('datacenter');
+      inspEl.classList.remove('hidden');
+    }
+
+    function selectDcPill(idx) {
+      document.querySelectorAll('#dcLessons .lesson-pill').forEach((p, k) => p.classList.toggle('active', k === idx));
+      dcStageSelected = idx;
+      const info = (theme === 'medical' ? DC_INFO_MED : DC_INFO_TECH)[idx];
+      inspTag.textContent = info.tag; inspTitle.textContent = info.title; inspBody.textContent = info.body;
+      inspStats.innerHTML = '';
+      inspActions.innerHTML = idx < 4
+        ? `<button class="mini-btn" id="btnNextDc">Next Stage →</button>`
+        : `<button class="mini-btn" id="btnReplayDc">⚡ Replay Signal Flow</button>`;
+      if (idx < 4) document.getElementById('btnNextDc').onclick = () => selectDcPill(idx + 1);
+      else document.getElementById('btnReplayDc').onclick = () => triggerPromptFlow();
+      inspEl.classList.remove('hidden');
+    }
+
+    function setTheme(t) {
+      theme = t;
+      const isMed = t === 'medical';
+      document.body.classList.toggle('medical', isMed);
+      document.getElementById('btnThemeNeon').classList.toggle('active', !isMed);
+      document.getElementById('btnThemeMed').classList.toggle('active', isMed);
+      document.getElementById('brandTitle').textContent = isMed ? 'NEURO-IMAGING LAB' : 'NEURAL CORTEX';
+      document.getElementById('lblEpoch').textContent = isMed ? 'Cycles' : 'Epoch';
+      document.getElementById('lblLoss').textContent = isMed ? 'Error' : 'Loss';
+      document.getElementById('lblMap').textContent = isMed ? 'Tissue Map' : 'Pattern Map';
+      document.getElementById('btnModeDC').textContent = isMed ? 'Compute Lab' : 'Data Center';
+      document.getElementById('dsCircle').textContent = isMed ? 'Cell Ring' : 'Ring';
+      document.getElementById('dsXor').textContent = isMed ? 'Tissue' : 'Clusters';
+      document.getElementById('dsSpiral').textContent = isMed ? 'Helix' : 'Spiral';
+      document.getElementById('mCluster').textContent = isMed ? 'Clinical Node' : '8× H100';
+      if (isMed && mode === 'datacenter' && dcPromptIdx === 0) {
+        dcPromptIdx = 1;
+        document.querySelectorAll('[data-prompt]').forEach((b, k) => b.classList.toggle('active', k === 1));
+      }
+      renderBoundary();
+      renderEcg();
+      hideInspector();
+    }
+
+    function setMode(m) {
+      mode = m;
+      hideInspector();
+      const isN = m === 'neural';
+      document.getElementById('btnModeNeural').classList.toggle('active', isN);
+      document.getElementById('btnModeDC').classList.toggle('active', !isN);
+      document.getElementById('neuralMetrics').classList.toggle('hidden', !isN);
+      document.getElementById('dcMetrics').classList.toggle('hidden', isN);
+      document.getElementById('boundaryCard').classList.toggle('hidden', !isN);
+      document.getElementById('neuralControls').classList.toggle('hidden', !isN);
+      document.getElementById('dcControls').classList.toggle('hidden', isN);
+      document.getElementById('neuralLessons').classList.toggle('hidden', !isN);
+      document.getElementById('dcLessons').classList.toggle('hidden', isN);
+      document.getElementById('hintPill').textContent = isN
+        ? 'Tap any of the 56 glowing neurons to trace its 7-layer pathways • Switch to 🩺 Bio-Medical for clinical view'
+        : 'Tap any hardware block to see how physical systems process a sample or prompt';
+      if (!isN) triggerPromptFlow();
+    }
+
+    // =========================================================================
+    // 6. POINTER EVENTS & CONTROLS
+    // =========================================================================
+    function getPos(e) { const r = canvas.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
+
+    canvas.addEventListener('mousemove', e => {
+      const p = getPos(e);
+      if (mode === 'neural') {
+        hoverNeuron = null;
+        for (let l = 0; l < ARCH.length; l++) {
+          for (let i = 0; i < ARCH[l]; i++) {
+            const n = nodePositions[l][i];
+            if (Math.hypot(p.x - n.x, p.y - n.y) <= n.r + 8) { hoverNeuron = { l, i }; break; }
+          }
+        }
+        canvas.style.cursor = hoverNeuron ? 'pointer' : 'crosshair';
+      } else {
+        dcHoverStage = null;
+        for (const b of dcBoxes) {
+          if (p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h) { dcHoverStage = b.idx; break; }
+        }
+        canvas.style.cursor = dcHoverStage !== null ? 'pointer' : 'default';
+      }
+    });
+
+    canvas.addEventListener('click', e => {
+      const p = getPos(e);
+      if (mode === 'neural') {
+        for (let l = 0; l < ARCH.length; l++) {
+          for (let i = 0; i < ARCH[l]; i++) {
+            const n = nodePositions[l][i];
+            if (Math.hypot(p.x - n.x, p.y - n.y) <= n.r + 11) {
+              document.querySelectorAll('.lesson-pill').forEach(el => el.classList.remove('active'));
+              showNeuronInspector(l, i);
+              spawnNeuralPulses(1);
+              return;
+            }
+          }
+        }
+        selectedNeuron = null; hideInspector();
+      } else {
+        for (const b of dcBoxes) {
+          if (p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h) { selectDcPill(b.idx); return; }
+        }
+        dcStageSelected = null; hideInspector();
+      }
+    });
+
+    bCanvas.addEventListener('click', e => {
+      const r = bCanvas.getBoundingClientRect();
+      const x = ((e.clientX - r.left) / r.width) * 2 - 1, y = ((e.clientY - r.top) / r.height) * 2 - 1;
+      testPoint = { x, y }; forward([x, y]); spawnNeuralPulses(1); renderBoundary();
+    });
+
+    document.getElementById('btnModeNeural').onclick = () => setMode('neural');
+    document.getElementById('btnModeDC').onclick = () => setMode('datacenter');
+    document.getElementById('btnThemeNeon').onclick = () => setTheme('neon');
+    document.getElementById('btnThemeMed').onclick = () => setTheme('medical');
+    document.getElementById('inspClose').onclick = () => { selectedNeuron = null; dcStageSelected = null; hideInspector(); };
+
+    document.getElementById('btnPlay').onclick = function() {
+      isTraining = !isTraining;
+      this.textContent = isTraining ? '⏸ Pause' : '▶ Resume';
+      document.getElementById('mPhase').textContent = isTraining ? 'LEARNING' : 'PAUSED';
+    };
+    document.getElementById('btnPulse').onclick = () => { document.getElementById('mPhase').textContent = 'FORWARD'; spawnNeuralPulses(1); };
+    document.getElementById('btnBackprop').onclick = () => { document.getElementById('mPhase').textContent = 'FEEDBACK'; trainStep(0.032, 0.5); spawnNeuralPulses(-1); renderBoundary(); renderEcg(); };
+    document.getElementById('btnReset').onclick = initNetwork;
+
+    document.querySelectorAll('[data-dataset]').forEach(btn => {
+      btn.onclick = () => {
+        document.querySelectorAll('[data-dataset]').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active'); datasetType = btn.dataset.dataset; initNetwork();
+      };
+    });
+    document.querySelectorAll('#neuralLessons .lesson-pill').forEach(p => { p.onclick = () => selectLessonPill(Number(p.dataset.lesson)); });
+    document.querySelectorAll('#dcLessons .lesson-pill').forEach(p => { p.onclick = () => selectDcPill(Number(p.dataset.dcStage)); });
+
+    document.getElementById('btnSendPrompt').onclick = triggerPromptFlow;
+    document.querySelectorAll('[data-prompt]').forEach(btn => {
+      btn.onclick = () => {
+        document.querySelectorAll('[data-prompt]').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active'); dcPromptIdx = Number(btn.dataset.prompt); triggerPromptFlow();
+      };
+    });
+    document.getElementById('btnDcPause').onclick = function() {
+      dcPaused = !dcPaused; this.textContent = dcPaused ? '▶ Resume' : '⏸ Pause';
+    };
+
+    // =========================================================================
+    // 7. MAIN LOOP
+    // =========================================================================
+    let frame = 0;
+    function loop(time) {
+      frame++;
+      ctx.clearRect(0, 0, W, H);
+      drawAmbient(time);
+
+      if (mode === 'neural') {
+        if (isTraining && frame % 2 === 0) {
+          trainStep(0.022, 0.55);
+          if (frame % 16 === 0) { renderBoundary(); renderEcg(); }
+          if (frame % 24 === 0) spawnNeuralPulses(frame % 72 === 0 ? -1 : 1);
+          document.getElementById('mEpoch').textContent = String(epoch).padStart(4, '0');
+          document.getElementById('mLoss').textContent = loss.toFixed(3);
+          if (selectedNeuron && frame % 12 === 0) {
+            const vEl = inspStats.querySelector('.v');
+            if (vEl) vEl.textContent = acts[selectedNeuron.l][selectedNeuron.i].toFixed(3);
+          }
+        }
+        drawNeuralView(time);
+      } else {
+        drawDataCenterView(time);
+      }
+      requestAnimationFrame(loop);
+    }
+
+    window.addEventListener('resize', resize);
+    resize();
+    initNetwork();
+    spawnNeuralPulses(1);
+    requestAnimationFrame(loop);
+  })();
+  </script>
+</body>
+</html>
